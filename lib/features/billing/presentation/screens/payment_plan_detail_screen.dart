@@ -15,6 +15,8 @@ import 'package:pakland/core/theme/colors.dart';
 import 'package:pakland/core/widgets/files_info_card_screen.dart';
 import 'package:pakland/features/company/presentation/controllers/get_company_controller.dart';
 import 'package:pakland/features/billing/presentation/controllers/pay_online_controller.dart';
+import 'package:pakland/features/billing/presentation/controllers/pay_online_statement_controller.dart';
+import 'package:pakland/features/billing/presentation/screens/installment_detail_screen.dart';
 import 'package:pakland/core/widgets/toast_message.dart';
 import 'package:pakland/features/customer_portal/presentation/screens/customer_portal_screen.dart';
 import 'package:pakland/core/utils/screen_helper.dart';
@@ -40,6 +42,7 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
   final _storage = const FlutterSecureStorage();
   String? userId;
   late final PayOnlineController controller;
+  late final PayOnlineStatementController statementController;
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -51,6 +54,9 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
     } else {
       controller = Get.put(PayOnlineController());
     }
+    statementController = Get.isRegistered<PayOnlineStatementController>()
+        ? Get.find<PayOnlineStatementController>()
+        : Get.put(PayOnlineStatementController());
     _loadUserId();
   }
 
@@ -67,12 +73,13 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
         userId = id;
       });
 
-      controller.fetchClientDetails(
+      await controller.fetchClientDetails(
         username: id,
         brnCode: "000000",
         blockNo: 'a',
         plotNo: '2',
       );
+      _loadStatements();
     } else {
       showTopSnackBar(
           context,
@@ -82,6 +89,26 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
           icon: Icons.warning
       );
     }
+  }
+
+  /// Har client ke liye GetStamentByReg_no call (reg_no + brn_code).
+  void _loadStatements() {
+    final list = controller.clientDetailModel.value?.obj.clientDetailList;
+    if (list == null) return;
+    for (final client in list) {
+      statementController.fetchStatement(
+        regNo: _cleanText(client.registrationNo),
+        brnCode: _cleanText(client.brnCode),
+      );
+    }
+  }
+
+  void _openInstallmentDetail(ClientDetail client, InstallmentDetailMode mode) {
+    Get.to(() => InstallmentDetailScreen(
+      registrationNo: _cleanText(client.registrationNo),
+      brnCode: _cleanText(client.brnCode),
+      mode: mode,
+    ));
   }
 
   static List<_VideoItem> _videos = [
@@ -761,12 +788,12 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
       child: Column(children: [
         Row(children: [
           Expanded(child: InfoCard(title: 'Tot Price', amount: 'Rs. ${_formatAmount(totalAmount)}/-', percent: 100, size: tvSize)),
-          Expanded(child: InfoCard(title: 'Tot Received', amount: 'Rs.${_formatAmount(totalReceived)}/-', percent: _calculateTotalReceivedPercent(client, totalReceived), size: tvSize)),
+          Expanded(child: InfoCard(title: 'Tot Paid', amount: 'Rs.${_formatAmount(totalReceived)}/-', percent: _calculateTotalReceivedPercent(client, totalReceived), size: tvSize)),
         ]),
         const SizedBox(height: 12),
         Row(children: [
-          Expanded(child: InfoCard(title: 'Tot Outstanding', amount: 'Rs.${_formatAmount(totalOutstanding)}/-', percent: _calculateTotalOSPercent(client, totalOutstanding), size: tvSize)),
-          Expanded(child: InfoCard(title: 'Tot Overdue', amount: 'Rs.${_formatAmount(totalOverDue)}/-', percent: _calculateTotalOverDuePercent(client, totalOverDue), size: tvSize)),
+          Expanded(child: InfoCard(title: 'Tot Outstanding', amount: 'Rs.${_formatAmount(totalOutstanding)}/-', percent: _calculateTotalOSPercent(client, totalOutstanding), size: tvSize, onTap: () => _openInstallmentDetail(client, InstallmentDetailMode.outstanding))),
+          Expanded(child: InfoCard(title: 'Tot Overdue', amount: 'Rs.${_formatAmount(totalOverDue)}/-', percent: _calculateTotalOverDuePercent(client, totalOverDue), size: tvSize, onTap: () => _openInstallmentDetail(client, InstallmentDetailMode.overdue))),
         ]),
       ]),
     );
@@ -1271,7 +1298,7 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
                 size: cardSize,
               ),
               InfoCard(
-                title: 'Tot Received',
+                title: 'Tot Paid',
                 amount: 'Rs.${_formatAmount(totalReceived)}/-',
                 percent: totalReceivedPercent,
                 size: cardSize,
@@ -1281,12 +1308,14 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
                 amount: 'Rs.${_formatAmount(totalOutstanding)}/-',
                 percent: totalOSPercent,
                 size: cardSize,
+                onTap: () => _openInstallmentDetail(client, InstallmentDetailMode.outstanding),
               ),
               InfoCard(
                 title: 'Tot Overdue',
                 amount: 'Rs.${_formatAmount(totalOverDue)}/-',
                 percent: totalOverDuePercent,
                 size: cardSize,
+                onTap: () => _openInstallmentDetail(client, InstallmentDetailMode.overdue),
               ),
             ],
           ),

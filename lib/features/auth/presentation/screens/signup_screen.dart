@@ -381,6 +381,37 @@ class _SignUpNScreenState extends State<SignUpNScreen>
     );
   }
 
+  // Phone field ke neeche chhota helper text.
+  // Error aa jaye to hint chhup jata hai taake dono overlap na hon.
+  Widget _buildPhoneHint() {
+    if ((_fieldErrors['phone'] ?? '').isNotEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(left: 6, top: 8),
+      child: Row(
+        children: [
+          Icon(
+            Icons.info_outline_rounded,
+            size: 14,
+            color: Colors.white.withOpacity(0.7),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'Registered Mobile Number',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.white.withOpacity(0.7),
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const double gap = 16;
@@ -499,6 +530,7 @@ class _SignUpNScreenState extends State<SignUpNScreen>
                                 setState(() => _isPhoneValid = false);
                               },
                             ),
+                            _buildPhoneHint(), // <-- NEW: "Registered Mobile Number"
                             const SizedBox(height: gap),
                             AuthTextField(
                               controller: emailController,

@@ -10,11 +10,8 @@ class JavaScriptCode {
   if (window.__mapScreenInitDone) return;
   window.__mapScreenInitDone = true;
 
-  /* The site's ".row" has margin-left:-15px, which shifts the map image.
-     Plot numbers are positioned from the container origin, so we keep the
-     same offset on the image. Change this number only if the plot numbers
-     are still off horizontally (negative = image moves left). */
   var IMG_OFFSET_X = -15;
+  var FOCUS_SCALE = 1.5;
 
   /* ================================================================
      1. FORCE MOBILE VIEWPORT
@@ -42,7 +39,6 @@ class JavaScriptCode {
       touch-action: none !important;
     }
 
-    /* ── HEADER ── */
     #mainHeaderContainer {
       position: fixed !important;
       top: 0 !important;
@@ -84,7 +80,6 @@ class JavaScriptCode {
 
     .search-icon-btn i { color: #28a745 !important; font-size: 26px !important; margin-left: 5px !important; }
 
-    /* ── SIDEBAR ── */
     #mapSidebar {
       position: fixed !important;
       right: 0 !important;
@@ -107,8 +102,6 @@ class JavaScriptCode {
       border-bottom: 1px solid rgba(255,255,255,0.1) !important;
     }
 
-    /* ── MAP CANVAS ──
-       Container origin (0,0) is the origin for all plot margins from the API. */
     #PlotsAppendid {
       position: absolute !important;
       top: 0 !important; left: 0 !important;
@@ -117,14 +110,29 @@ class JavaScriptCode {
       will-change: transform !important;
       z-index: 1 !important;
     }
-    /* restore the image offset the original page had (.row negative margin) */
     #PlotsAppendid > div:first-child {
       margin-left: ${IMG_OFFSET_X}px !important;
     }
     #PlotsAppendid img { pointer-events: none !important; max-width: none !important; }
     .modal { z-index: 20000 !important; }
 
-    /* ── PLOT INFO MODAL: compact size ── */
+    #__focusRing {
+      position: absolute;
+      width: 60px;
+      height: 60px;
+      margin: -30px 0 0 -30px;
+      box-sizing: border-box;
+      border: 4px solid #ffeb3b;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 50;
+      animation: __focusPulse 1s ease-in-out infinite;
+    }
+    @keyframes __focusPulse {
+      0%   { transform: scale(0.6); opacity: 1; }
+      100% { transform: scale(1.4); opacity: 0.2; }
+    }
+
     #exampleModal .modal-dialog {
       width: 420px !important;
       max-width: 94vw !important;
@@ -178,7 +186,6 @@ class JavaScriptCode {
       padding: 2px 6px !important;
     }
 
-    /* hide Reserve / Allocation / Go To Live */
     #exampleModal .StatusAdd,
     #exampleModal #goToLive,
     #exampleModal .info,
@@ -206,6 +213,76 @@ class JavaScriptCode {
   document.head.appendChild(customStyle);
 
   /* ================================================================
+     2a. CAPTURE REAL PLOT INFO RESPONSE
+     ================================================================ */
+  var lastPlotInfo = null;
+
+  function hookAjax() {
+    if (!window.jQuery) { setTimeout(hookAjax, 300); return; }
+
+    // clear stale data as soon as a plot is tapped
+    window.jQuery(document).on('click', '#PlotsAppendid [id]', function () {
+      lastPlotInfo = null;
+    });
+
+    window.jQuery(document).ajaxSuccess(function (ev, xhr, settings, data) {
+      try {
+        var url = (settings && settings.url) || '';
+        if (url.indexOf('GettingPlotInformation') !== -1) {
+          if (typeof data === 'string') {
+            try { data = JSON.parse(data); } catch (_) {}
+          }
+          lastPlotInfo = data;
+          try { console.log('[PlotInfo] ' + JSON.stringify(data)); } catch (_) {}
+        }
+      } catch (_) {}
+    });
+  }
+  hookAjax();
+
+  function strVal(v) {
+    if (v === null || v === undefined) return '';
+    return v.toString().trim();
+  }
+
+  /* Look for the plot type inside the API response. */
+  function pickPlotType(info) {
+    var res = { text: '', code: '' };
+    if (!info || typeof info !== 'object') return res;
+
+    var descKeys = ['plottypedesc', 'plot_type_desc', 'plottypedescription',
+                    'propertytypedesc', 'property_type_desc', 'plottypename',
+                    'plot_type_name', 'typedesc', 'typedescription'];
+    var codeKeys = ['plottype', 'plot_type', 'plot_type_code', 'propertytype',
+                    'property_type', 'plottypecode', 'type', 'typecode'];
+
+    var lower = {};
+    Object.keys(info).forEach(function (k) { lower[k.toLowerCase()] = info[k]; });
+
+    for (var i = 0; i < descKeys.length; i++) {
+      var d = strVal(lower[descKeys[i]]);
+      if (d) { res.text = d; break; }
+    }
+    for (var j = 0; j < codeKeys.length; j++) {
+      var c = strVal(lower[codeKeys[j]]);
+      if (c) { res.code = c; break; }
+    }
+
+    if (!res.text && !res.code) {
+      Object.keys(info).forEach(function (k) {
+        if (res.text || res.code) return;
+        if (/type/i.test(k) && !/nature|status|size|category/i.test(k)) {
+          var v = strVal(info[k]);
+          if (v) res.text = v;
+        }
+      });
+    }
+
+    if (!res.text) res.text = res.code;
+    return res;
+  }
+
+  /* ================================================================
      2b. MODAL HELPERS + "INTERESTED" BUTTON
      ================================================================ */
   function val(id) {
@@ -213,8 +290,6 @@ class JavaScriptCode {
     return el ? (el.value || '').toString().trim() : '';
   }
 
-  // Force-close the plot modal immediately (no animation needed), so it can
-  // never stay on top of the map and block touches.
   function closePlotModal() {
     if (window.jQuery) { try { window.jQuery('#exampleModal').modal('hide'); } catch (_) {} }
     var m = document.getElementById('exampleModal');
@@ -227,6 +302,26 @@ class JavaScriptCode {
     document.body.style.paddingRight = '';
     var backs = document.querySelectorAll('.modal-backdrop');
     for (var i = 0; i < backs.length; i++) backs[i].parentNode.removeChild(backs[i]);
+  }
+
+  // text + code of a header filter <select>
+  function filterInfo(id) {
+    var sel = document.getElementById(id);
+    var r = { text: '', code: '' };
+    if (sel && sel.value) {
+      var opt = sel.options[sel.selectedIndex];
+      r.code = sel.value;
+      r.text = opt ? (opt.text || '').trim() : '';
+    }
+    return r;
+  }
+
+  function getPlotTypePayload() {
+    // 1) filter first: all visible plots already match this filter
+    var t = filterInfo('Type');
+    // 2) otherwise use the plot's own API data
+    if (!t.text && !t.code) t = pickPlotType(lastPlotInfo);
+    return t;
   }
 
   function addInterestedButton() {
@@ -243,13 +338,23 @@ class JavaScriptCode {
       e.preventDefault();
       e.stopPropagation();
 
+      var pt = getPlotTypePayload();
+      var nat = filterInfo('Nature');
+      var siz = filterInfo('Size');
+      var cat = filterInfo('Cateory');
+
       var payload = {
         branchCode: val('brncode'),
         blockNo: val('blockno'),
         plotNo: val('plotno'),
-        plotSize: val('PlotSize'),
-        plotNature: val('PlotNature'),
-        plotType: val('Type')
+        plotSize: val('PlotSize') || siz.text,
+        plotNature: val('PlotNature') || nat.text,
+        plotType: pt.text,
+        plotTypeCode: pt.code,
+        plotNatureCode: nat.code,
+        plotSizeCode: siz.code,
+        plotCategory: cat.text,
+        plotCategoryCode: cat.code
       };
 
       closePlotModal();
@@ -260,7 +365,6 @@ class JavaScriptCode {
         }
       } catch (err) {}
 
-      // second cleanup in case bootstrap finished its own hide late
       setTimeout(closePlotModal, 400);
     });
   }
@@ -272,10 +376,12 @@ class JavaScriptCode {
   var currentScale = 1.0;
   var currentPanX = 0;
   var currentPanY = 0;
+  var lastFitSrc = '';
 
-  function applyTransform() {
+  function applyTransform(animate) {
     var mapEl = document.getElementById('PlotsAppendid');
     if (mapEl) {
+      mapEl.style.transition = animate ? 'transform 0.4s ease' : 'none';
       mapEl.style.transform =
         'translate3d(' + currentPanX.toFixed(2) + 'px,' +
         currentPanY.toFixed(2) + 'px, 0px) scale(' + currentScale.toFixed(4) + ')';
@@ -308,33 +414,32 @@ class JavaScriptCode {
     return headerH;
   }
 
-  /* Fit the whole map image into the free area (uses the image's real
-     position inside the container, so margins are respected). */
   function autoFitMap() {
     var img = document.querySelector('#PlotsAppendid img');
-    if (!img || img.naturalWidth === 0) {
-      setTimeout(autoFitMap, 500);
-      return;
-    }
+    if (!img || img.naturalWidth === 0) return;
 
     var headerH = recalculateLayout();
     var availW = window.innerWidth - 65;
-    var availH = window.innerHeight - headerH;
 
     var imgW = img.naturalWidth;
-    var imgH = img.naturalHeight;
-    var ox = img.offsetLeft || 0;   // image offset inside container
+    var ox = img.offsetLeft || 0;
     var oy = img.offsetTop || 0;
 
-    var scaleW = availW / imgW;
-    var scaleH = availH / imgH;
-    currentScale = Math.min(scaleW, scaleH) * 0.95;
+    currentScale = availW / imgW;
     if (currentScale < 0.1) currentScale = 0.1;
-    if (currentScale > 2.0) currentScale = 2.0;
+    if (currentScale > 5.0) currentScale = 5.0;
 
-    currentPanX = (availW - imgW * currentScale) / 2 - ox * currentScale;
-    currentPanY = headerH + (availH - imgH * currentScale) / 2 - oy * currentScale;
-    applyTransform();
+    currentPanX = -ox * currentScale;
+    currentPanY = headerH - oy * currentScale;
+    applyTransform(false);
+  }
+
+  function checkMapImage() {
+    var img = document.querySelector('#PlotsAppendid img');
+    if (img && img.naturalWidth > 0 && img.src !== lastFitSrc) {
+      lastFitSrc = img.src;
+      autoFitMap();
+    }
   }
 
   window.addEventListener('resize', function() {
@@ -343,7 +448,8 @@ class JavaScriptCode {
   });
 
   setInterval(recalculateLayout, 1000);
-  setTimeout(autoFitMap, 800);
+  setTimeout(checkMapImage, 300);
+  setInterval(checkMapImage, 700);
 
   /* ================================================================
      4. CUSTOM PINCH & PAN ENGINE
@@ -369,6 +475,9 @@ class JavaScriptCode {
 
   document.addEventListener('touchstart', function (e) {
     if (isOverUI(e.target)) return;
+    var mapEl = document.getElementById('PlotsAppendid');
+    if (mapEl) mapEl.style.transition = 'none';
+
     if (e.touches.length === 2) {
       isPinching = true; isDragging = false;
       startDist = dist(e.touches); startScale = currentScale;
@@ -389,7 +498,7 @@ class JavaScriptCode {
       currentPanX = m.x - (m.x - initialPanX) * (newScale / startScale);
       currentPanY = m.y - (m.y - initialPanY) * (newScale / startScale);
       currentScale = newScale;
-      applyTransform();
+      applyTransform(false);
     } else if (isDragging && e.touches.length === 1) {
       var dx = e.touches[0].clientX - startX;
       var dy = e.touches[0].clientY - startY;
@@ -397,7 +506,7 @@ class JavaScriptCode {
         e.preventDefault();
         currentPanX = initialPanX + dx;
         currentPanY = initialPanY + dy;
-        applyTransform();
+        applyTransform(false);
       }
     }
   }, { passive: false });
@@ -416,26 +525,57 @@ class JavaScriptCode {
   }, { passive: true });
 
   /* ================================================================
-     5. CENTER MAP ON SELECTED PLOT (SIDEBAR / SEARCH)
-     NOTE: the page calls plot_div(id, TOP_margin, LEFT_margin)
+     5. FOCUS ON SELECTED PLOT (SIDEBAR / SEARCH)
      ================================================================ */
+  function showFocusRing(x, y) {
+    var mapEl = document.getElementById('PlotsAppendid');
+    if (!mapEl) return;
+    var old = document.getElementById('__focusRing');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+
+    var ring = document.createElement('div');
+    ring.id = '__focusRing';
+    ring.style.left = x + 'px';
+    ring.style.top = y + 'px';
+    mapEl.appendChild(ring);
+
+    setTimeout(function () {
+      if (ring.parentNode) ring.parentNode.removeChild(ring);
+    }, 4000);
+  }
+
+  function focusPlot(id, topMargin, leftMargin) {
+    var tm = parseFloat(topMargin);
+    var lm = parseFloat(leftMargin);
+    if (isNaN(tm) || isNaN(lm)) return;
+
+    var cx = lm, cy = tm;
+    try {
+      var el = document.getElementById(String(id));
+      if (el && el.offsetWidth > 0 && el.offsetWidth < 200 && el.offsetHeight < 200) {
+        cx += el.offsetWidth / 2;
+        cy += el.offsetHeight / 2;
+      }
+    } catch (_) {}
+
+    var headerH = recalculateLayout();
+    var viewW = window.innerWidth - 65;
+    var viewH = window.innerHeight - headerH;
+
+    if (currentScale < FOCUS_SCALE) currentScale = FOCUS_SCALE;
+    currentPanX = (viewW / 2) - (cx * currentScale);
+    currentPanY = headerH + (viewH / 2) - (cy * currentScale);
+    applyTransform(true);
+    showFocusRing(cx, cy);
+  }
+
   var prevPlotDiv = window.plot_div;
   window.plot_div = function (id, top_margin, left_margin) {
     if (typeof prevPlotDiv === 'function') {
       try { prevPlotDiv(id, top_margin, left_margin); } catch (_) {}
     }
-    var tm = parseFloat(top_margin);
-    var lm = parseFloat(left_margin);
-    if (!isNaN(lm) && !isNaN(tm)) {
-      var headerH = document.getElementById('mainHeaderContainer').getBoundingClientRect().height;
-      var viewW = window.innerWidth - 65;
-      var viewH = window.innerHeight - headerH;
-
-      if (currentScale < 1.0) currentScale = 1.3;
-      currentPanX = (viewW / 2) - (lm * currentScale);
-      currentPanY = headerH + (viewH / 2) - (tm * currentScale);
-      applyTransform();
-    }
+    focusPlot(id, top_margin, left_margin);
+    setTimeout(function () { focusPlot(id, top_margin, left_margin); }, 350);
   };
 
   /* ================================================================
@@ -464,7 +604,8 @@ class JavaScriptCode {
         var row = document.createElement('div');
         row.textContent = opt.text;
         row.style.cssText = 'padding:10px;border-bottom:1px solid #ddd;cursor:pointer;';
-        if (idx === sel.selectedIndex) row.style.background = '#003331'; row.style.color = idx === sel.selectedIndex ? '#fff' : '#000';
+        if (idx === sel.selectedIndex) row.style.background = '#003331';
+        row.style.color = idx === sel.selectedIndex ? '#fff' : '#000';
         row.addEventListener('click', function (ev) {
           ev.stopPropagation(); sel.selectedIndex = idx;
           sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -488,7 +629,7 @@ class JavaScriptCode {
     isDragging = false;
     isPinching = false;
     recalculateLayout();
-    applyTransform();
+    applyTransform(false);
   };
 
 })();

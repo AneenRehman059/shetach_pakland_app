@@ -75,18 +75,81 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _isBiometricEnabled = saved == "true");
   }
 
+  void _showBiometricMessage(String message) {
+    if (!mounted) return;
+    showTopSnackBar(
+      context,
+      title: "Alert",
+      message,
+      Colors.red.withOpacity(0.7),
+      icon: Icons.error,
+    );
+  }
+
   Future<void> _enableBiometricLogin() async {
+    final auth = LocalAuthentication();
     try {
-      final auth = LocalAuthentication();
-      if (!await auth.canCheckBiometrics && !await auth.isDeviceSupported()) {
-        if (!mounted) return;
-        showTopSnackBar(context, title: "Alert", "Biometric not supported.", Colors.red.withOpacity(0.7), icon: Icons.error);
+      // 1. Device mein biometric hardware / lock screen hai ya nahi
+      final bool isSupported = await auth.isDeviceSupported();
+      final bool canCheck = await auth.canCheckBiometrics;
+      if (!isSupported || !canCheck) {
+        setState(() => _isBiometricEnabled = false);
+        _showBiometricMessage("Biometric is not supported on this device.");
         return;
       }
-      final ok = await auth.authenticate(localizedReason: 'Enable biometric login', options: const AuthenticationOptions(biometricOnly: true));
+
+      // 2. Fingerprint / Face enrolled hai ya nahi (phone settings mein enable)
+      final List<BiometricType> enrolled = await auth.getAvailableBiometrics();
+      if (enrolled.isEmpty) {
+        setState(() => _isBiometricEnabled = false);
+        _showBiometricMessage(
+          "No fingerprint or face is enrolled. Please enable fingerprint in your phone settings first.",
+        );
+        return;
+      }
+
+      // 3. User se authenticate karwao
+      final ok = await auth.authenticate(
+        localizedReason: 'Enable biometric login',
+        options: const AuthenticationOptions(biometricOnly: true),
+      );
+      if (!mounted) return;
       setState(() => _isBiometricEnabled = ok);
-      if (ok) await storage.write(key: "biometric_enabled", value: "true");
-    } catch (e) { setState(() => _isBiometricEnabled = false); }
+      if (ok) {
+        await storage.write(key: "biometric_enabled", value: "true");
+      }
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      setState(() => _isBiometricEnabled = false);
+      switch (e.code) {
+        case 'NotEnrolled':
+        case 'notEnrolled':
+          _showBiometricMessage(
+            "No fingerprint is enrolled. Please enable fingerprint in your phone settings first.",
+          );
+          break;
+        case 'NotAvailable':
+        case 'notAvailable':
+          _showBiometricMessage("Biometric is not available on this device.");
+          break;
+        case 'PasscodeNotSet':
+        case 'passcodeNotSet':
+          _showBiometricMessage("Please set a screen lock (PIN/Pattern) in your phone settings first.");
+          break;
+        case 'LockedOut':
+        case 'lockedOut':
+        case 'PermanentlyLockedOut':
+        case 'permanentlyLockedOut':
+          _showBiometricMessage("Biometric is locked due to too many attempts. Please try again later.");
+          break;
+        default:
+          _showBiometricMessage("Unable to enable biometric login. Please try again.");
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isBiometricEnabled = false);
+      _showBiometricMessage("Unable to enable biometric login. Please try again.");
+    }
   }
 
   Future<void> _disableBiometricLogin() async {
@@ -224,11 +287,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         appBar: isTV
             ? null
             : AppHeaderBar(
-                title: const Text('Profile'),
-                subtitle: 'Manage your account',
-                // Profile is a bottom-nav tab -> never show a back arrow
-                automaticallyImplyLeading: false,
-              ),
+          title: const Text('Profile'),
+          subtitle: 'Manage your account',
+          // Profile is a bottom-nav tab -> never show a back arrow
+          automaticallyImplyLeading: false,
+        ),
         body: isTV ? _buildTVLayout(context) : _buildMobileLayout(context),
       ),
     );
@@ -504,9 +567,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         border: isTV
             ? null
             : Border.all(
-                color: danger ? Colors.redAccent.withOpacity(0.18) : const Color(0xFFE8ECF4),
-                width: 1,
-              ),
+          color: danger ? Colors.redAccent.withOpacity(0.18) : const Color(0xFFE8ECF4),
+          width: 1,
+        ),
         boxShadow: isTV
             ? []
             : [BoxShadow(color: AppColors.appColor.withOpacity(0.05), blurRadius: 16, offset: const Offset(0, 5))],

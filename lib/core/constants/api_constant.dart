@@ -3,7 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class ApiConstants {
-  static const String baseUrl = "https://paklandhousing.shesoft.com.pk";
+  static const String baseUrl = "https://paklandhousingdemo.shesoft.com.pk";
   static const String apiKey = 'BRE-crm-mobile-app-2025-secure-key';
 
   static const String signUpUrl = "$baseUrl/api/ReportExecl/SendOTP";
@@ -15,9 +15,10 @@ class ApiConstants {
   static const String getPlotSizeUrl = "$baseUrl/api/MobileApi/GetPlotSize";
   static const String addBookingUrl = "$baseUrl/api/MobileApi/Booking";
   static const String getCustomerPortalUrl = "$baseUrl/api/ReportExecl/GetStamentByID";
+  static const String getStatementByRegNoUrl = "$baseUrl/api/ReportExecl/GetStamentByReg_no";
   static const String getCompanyInfoUrl = "$baseUrl/api/ReportExecl/GetCompanyInfo";
   static const String getBranchUrl = "$baseUrl/api/ReportExecl/GetBranch";
-  static const String getStatementUrl = "$baseUrl/api/MobileApi/GetReceiptsByRegistration";
+  static const String getStatementUrl = "$baseUrl/api/MobileApi /GetReceiptsByRegistration";
   static const String getReciptUrl = "$baseUrl/api/ReportExecl/GetReceiptByReg_no";
   static const String getReceiptByReceiptNoUrl = "$baseUrl/api/MobileApi/GetReceiptsPrintByReceiptNo";
   static const String getAccountStatUrl = "$baseUrl/api/MobileApi/GetAccountStatement";
@@ -39,11 +40,15 @@ class ApiConstants {
   static const String verifyBookingOtpUrl = "$baseUrl/api/MobileApi/VerifyBookingOtp";
   static const String plotBookingUrl = "$baseUrl/api/MobileApi/PlotBooking";
   static const String getCommunicationPolicyUrl = "$baseUrl/api/MobileAPi/GetCommunicationPolicy";
+  static const String getDealersUrl = "$baseUrl/api/MobileAPi/GetDealers";
+  static const String getAccountsUrl = "$baseUrl/api/FinancialAPP/get-accounts";
+  static const String accountsBranchCode = "SHE000";
+  static const String getTransactionsUrl = "$baseUrl/api/FinancialAPP/get-transactions";
 
   static const String addLeadBaseUrl = "https://shecrm.com.pk/crms_updated/api/get-web-form-lead";
 
 
-  static const String baseUrl2="https://paklandhousing.shesoft.com.pk";
+  static const String baseUrl2="https://paklandhousingdemo.shesoft.com.pk";
 
   static const String cmsBase = "$baseUrl2/api/CMS";
   static const String createTicketUrl = "$cmsBase/CreateTicket";
@@ -82,7 +87,6 @@ class ApiConstants {
   static const String getMyAssignedTicketsUrl = '${cmsBase}/GetAssignedTicketByUserIDAsync';
   static const String getTicketsByAminIdUrl = "$cmsBase/GetTicketsByAdminId";
   static const String getBranchesByUserId = "$cmsBase/GetBranchesByUserId";
-
 
   static const String sendSOSNotificationUrl = "$cmsBase/SendSOSNotification";
   static const String updateFCMTokenUrl = "$cmsBase/UpdateFCMToken";

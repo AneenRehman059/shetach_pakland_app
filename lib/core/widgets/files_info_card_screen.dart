@@ -6,6 +6,7 @@ class InfoCard extends StatelessWidget {
   final String amount;
   final int percent;
   final Size size;
+  final VoidCallback? onTap;
 
   const InfoCard({
     super.key,
@@ -13,6 +14,7 @@ class InfoCard extends StatelessWidget {
     required this.amount,
     required this.percent,
     required this.size,
+    this.onTap,
   });
 
   @override
@@ -35,7 +37,7 @@ class InfoCard extends StatelessWidget {
             final strokeWidth = (w * 0.035).clamp(3.0, 8.0).toDouble();
             final maxCircle = w * 0.66;
 
-            return Card(
+            final card = Card(
               elevation: 3,
               color: AppColors.appColor,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -130,6 +132,13 @@ class InfoCard extends StatelessWidget {
                   ],
                 ),
               ),
+            );
+
+            if (onTap == null) return card;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: card,
             );
           },
         ),

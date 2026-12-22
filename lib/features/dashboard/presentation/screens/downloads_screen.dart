@@ -30,35 +30,15 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   Future<void> _downloadDocument(
       BuildContext context, String url, String fileName, int index) async {
 
-    PermissionStatus status;
-
-    if (await Permission.photos.isGranted) {
-      status = PermissionStatus.granted;
-    } else {
-      status = await Permission.photos.request();
-      if (!status.isGranted) {
-        status = await Permission.storage.request();
-      }
-    }
-
-    if (!status.isGranted) {
+    if (!await DownloadUtils.requestPermission()) {
       if (mounted) {
-        final isPermanentlyDenied =
-            status.isPermanentlyDenied ||
-                await Permission.photos.isPermanentlyDenied ||
-                await Permission.storage.isPermanentlyDenied;
-
-        if (isPermanentlyDenied) {
-          _showSettingsDialog();
-        } else {
-          showTopSnackBar(
-            context,
-            DownloadMessages.permissionDeniedMessage,
-            Colors.red.shade800,
-            title: DownloadMessages.permissionDeniedTitle,
-            icon: Icons.lock,
-          );
-        }
+        showTopSnackBar(
+          context,
+          DownloadMessages.permissionDeniedMessage,
+          Colors.red.shade800,
+          title: DownloadMessages.permissionDeniedTitle,
+          icon: Icons.lock,
+        );
       }
       return;
     }

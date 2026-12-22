@@ -20,6 +20,18 @@ class ResponsiveBody extends StatelessWidget {
   static bool isTabletWidth(BuildContext context) =>
       MediaQuery.of(context).size.shortestSide >= 600;
 
+  /// Tablet par mobile layout kitna scale hota hai (phone par 1.0).
+  /// [build] mein bhi yahi hisaab hai; bahar se height nikalne ke liye.
+  static double scaleFor(
+      BuildContext context, {
+        double designWidth = 400,
+        double maxScale = 2.4,
+      }) {
+    final shortest = MediaQuery.of(context).size.shortestSide;
+    if (shortest < 600) return 1.0;
+    return (shortest / designWidth).clamp(1.0, maxScale).toDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
@@ -30,7 +42,7 @@ class ResponsiveBody extends StatelessWidget {
         if (!c.hasBoundedWidth || !c.hasBoundedHeight) return child;
 
         final double s =
-            (mq.size.shortestSide / designWidth).clamp(1.0, maxScale).toDouble();
+        (mq.size.shortestSide / designWidth).clamp(1.0, maxScale).toDouble();
         final double w = c.maxWidth / s;
         final double h = c.maxHeight / s;
 

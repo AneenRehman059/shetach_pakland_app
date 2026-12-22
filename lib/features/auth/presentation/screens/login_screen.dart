@@ -560,6 +560,8 @@ class _LoginScreenState extends State<LoginScreen>
                           const SizedBox(height: 26),
                           AuthGlassCard(
                             delayMs: 120,
+                            prominent: true,
+                            padding: const EdgeInsets.fromLTRB(20, 26, 20, 22),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -744,11 +746,13 @@ class _LoginScreenState extends State<LoginScreen>
           _buildBottomImageItem(
             imagePath: 'assets/images/help.png',
             label: 'Need Help?',
+            borderColor: AppColors.lightAppColor,
             onTap: () => LoginHelpSheet.show(context),
           ),
           _buildBottomImageItem(
             imagePath: 'assets/images/guest.png',
             label: 'Guest',
+            borderColor: const Color(0xFFFFB74D),
             onTap: () {
               Get.to(MainWrapper());
             },
@@ -756,6 +760,7 @@ class _LoginScreenState extends State<LoginScreen>
           _buildBottomImageItem(
             imagePath: 'assets/images/log_out.png',
             label: 'Sign Up',
+            borderColor: AppColors.softCorelRedColor,
             onTap: () {
               Get.to(SignUpNScreen());
             },
@@ -768,6 +773,7 @@ class _LoginScreenState extends State<LoginScreen>
   Widget _buildBottomImageItem({
     required String imagePath,
     required String label,
+    required Color borderColor,
     required VoidCallback onTap,
   }) {
     return Column(
@@ -775,6 +781,9 @@ class _LoginScreenState extends State<LoginScreen>
       children: [
         AuthGlassCircle(
           onTap: onTap,
+          size: 52,
+          borderColor: borderColor,
+          borderWidth: 2.5,
           child: Image.asset(imagePath, height: 22, width: 22),
         ),
         const SizedBox(height: 6),

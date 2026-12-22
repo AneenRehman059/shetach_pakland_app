@@ -7,7 +7,7 @@ import 'package:get/get.dart';
 import 'package:pakland/core/theme/colors.dart';
 import 'package:dio/dio.dart';
 import 'package:gallery_saver_plus/gallery_saver.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:pakland/core/constants/download_constant.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:pakland/core/widgets/custom_messages.dart';
@@ -33,18 +33,7 @@ class _ReceiptImageScreenState extends State<ReceiptImageScreen> {
   double _downloadProgress = 0.0;
 
   Future<void> _downloadImage() async {
-    PermissionStatus status;
-
-    if (await Permission.photos.isGranted) {
-      status = PermissionStatus.granted;
-    } else {
-      status = await Permission.photos.request();
-      if (!status.isGranted) {
-        status = await Permission.storage.request();
-      }
-    }
-
-    if (!status.isGranted) {
+    if (!await DownloadUtils.requestPermission()) {
       if (mounted) {
         showTopSnackBar(
           context,
@@ -107,8 +96,13 @@ class _ReceiptImageScreenState extends State<ReceiptImageScreen> {
         },
       );
 
-      final result =
-      await GallerySaver.saveImage(savePath, albumName: 'Receipts');
+      bool? result;
+      if (Platform.isAndroid) {
+        await File(savePath).copy('/storage/emulated/0/Download/$fileName');
+        result = true;
+      } else {
+        result = await GallerySaver.saveImage(savePath, albumName: 'Receipts');
+      }
 
       if (result == true) {
         if (mounted) {

@@ -21,18 +21,18 @@ class DigitalMapRepo {
     final ioClient = HttpClient()
       ..badCertificateCallback =
           (X509Certificate cert, String host, int port) =>
-      host == ApiConstants.baseUrl.replaceAll('https://', '').replaceAll('/', '');
+              host == ApiConstants.baseUrl.replaceAll('https://', '').replaceAll('/', '');
 
     final client = IOClient(ioClient);
 
     try {
       final response = await client
           .get(
-        uri,
-        headers: {
-          'Accept': 'application/json, text/plain, */*',
-        },
-      )
+            uri,
+            headers: {
+              'Accept': 'application/json, text/plain, */*',
+            },
+          )
           .timeout(const Duration(seconds: 60));
 
       if (response.statusCode != 200) {
@@ -40,7 +40,7 @@ class DigitalMapRepo {
       }
 
       final Map<String, dynamic> decoded =
-      jsonDecode(response.body) as Map<String, dynamic>;
+          jsonDecode(response.body) as Map<String, dynamic>;
       final bool isError = decoded['error'] as bool? ?? true;
       final String statusCode = (decoded['StatusCode'] ?? '').toString();
 

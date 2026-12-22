@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:pakland/core/theme/colors.dart';
 import 'package:pakland/features/booking/data/repositories/booking_repo.dart';
-
-import '../../../core/theme/colors.dart';
 
 class MyFilterSheetMapInventroy extends StatefulWidget {
   final String? filterSelectedBranchCode;
@@ -31,7 +29,7 @@ class _MyFilterSheetMapInventroyState extends State<MyFilterSheetMapInventroy> {
 
   bool get _hasSelection =>
       _tmpBlock != null &&
-          (_tmpBlock!['block_name']?.toString().isNotEmpty ?? false);
+      (_tmpBlock!['block_name']?.toString().isNotEmpty ?? false);
 
   @override
   void initState() {
@@ -45,7 +43,7 @@ class _MyFilterSheetMapInventroyState extends State<MyFilterSheetMapInventroy> {
 
     if (widget.filterSelectedBranchCode != null && _branches.isNotEmpty) {
       _tmpBranch = _branches.firstWhere(
-            (b) => b['brn_code']?.toString() == widget.filterSelectedBranchCode,
+        (b) => b['brn_code']?.toString() == widget.filterSelectedBranchCode,
         orElse: () => <String, dynamic>{},
       );
       if (_tmpBranch!.isNotEmpty) {
@@ -54,7 +52,7 @@ class _MyFilterSheetMapInventroyState extends State<MyFilterSheetMapInventroy> {
 
         if (widget.filterSelectedBlockNo != null && _blocks.isNotEmpty) {
           _tmpBlock = _blocks.firstWhere(
-                (b) => b['block_code']?.toString() == widget.filterSelectedBlockNo,
+            (b) => b['block_code']?.toString() == widget.filterSelectedBlockNo,
             orElse: () => <String, dynamic>{},
           );
           if (_tmpBlock!.isEmpty) _tmpBlock = null;
@@ -132,33 +130,33 @@ class _MyFilterSheetMapInventroyState extends State<MyFilterSheetMapInventroy> {
       dropdownColor: Colors.white,
       style: const TextStyle(color: Colors.black87, fontSize: 14),
       items:
-      _branches.map((branch) {
-        final name = branch['brn_name']?.toString().trim() ?? '';
-        return DropdownMenuItem<String>(
-          value: name,
-          child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        );
-      }).toList(),
+          _branches.map((branch) {
+            final name = branch['brn_name']?.toString().trim() ?? '';
+            return DropdownMenuItem<String>(
+              value: name,
+              child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            );
+          }).toList(),
       onChanged:
-      _isLoadingBranches
-          ? null
-          : (value) {
-        setState(() {
-          _tmpBranch = _branches.firstWhere(
-                (b) => b['brn_name']?.toString().trim() == value,
-            orElse: () => <String, dynamic>{},
-          );
-          if (_tmpBranch!.isEmpty) _tmpBranch = null;
+          _isLoadingBranches
+              ? null
+              : (value) {
+                setState(() {
+                  _tmpBranch = _branches.firstWhere(
+                    (b) => b['brn_name']?.toString().trim() == value,
+                    orElse: () => <String, dynamic>{},
+                  );
+                  if (_tmpBranch!.isEmpty) _tmpBranch = null;
 
-          _tmpBlock = null;
-          _blocks = [];
-        });
+                  _tmpBlock = null;
+                  _blocks = [];
+                });
 
-        final code = _tmpBranch?['brn_code']?.toString();
-        if (code != null && code.isNotEmpty) {
-          _fetchBlocks(code);
-        }
-      },
+                final code = _tmpBranch?['brn_code']?.toString();
+                if (code != null && code.isNotEmpty) {
+                  _fetchBlocks(code);
+                }
+              },
     );
 
     final blockDropdown = DropdownButtonFormField<String>(
@@ -173,25 +171,25 @@ class _MyFilterSheetMapInventroyState extends State<MyFilterSheetMapInventroy> {
       dropdownColor: Colors.white,
       style: const TextStyle(color: Colors.black87, fontSize: 14),
       items:
-      _blocks.map((block) {
-        final name = block['block_name']?.toString().trim() ?? '';
-        return DropdownMenuItem<String>(
-          value: name,
-          child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        );
-      }).toList(),
+          _blocks.map((block) {
+            final name = block['block_name']?.toString().trim() ?? '';
+            return DropdownMenuItem<String>(
+              value: name,
+              child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            );
+          }).toList(),
       onChanged:
-      (_tmpBranch == null || _isLoadingBlocks)
-          ? null
-          : (value) {
-        setState(() {
-          _tmpBlock = _blocks.firstWhere(
-                (b) => b['block_name']?.toString().trim() == value,
-            orElse: () => <String, dynamic>{},
-          );
-          if (_tmpBlock!.isEmpty) _tmpBlock = null;
-        });
-      },
+          (_tmpBranch == null || _isLoadingBlocks)
+              ? null
+              : (value) {
+                setState(() {
+                  _tmpBlock = _blocks.firstWhere(
+                    (b) => b['block_name']?.toString().trim() == value,
+                    orElse: () => <String, dynamic>{},
+                  );
+                  if (_tmpBlock!.isEmpty) _tmpBlock = null;
+                });
+              },
     );
 
     return SafeArea(
@@ -282,27 +280,27 @@ class _MyFilterSheetMapInventroyState extends State<MyFilterSheetMapInventroy> {
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor:
-                  _hasSelection
-                      ? AppColors.primaryColor
-                      : Colors.grey.shade300,
+                      _hasSelection
+                          ? AppColors.primaryColor
+                          : Colors.grey.shade300,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(15),
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 onPressed:
-                _hasSelection
-                    ? () {
-                  Navigator.of(context).pop(<String, dynamic>{
-                    'branchCode': _tmpBranch?['brn_code']?.toString(),
-                    'blockNo':
-                    _tmpBlock?['block_code']?.toString() ??
-                        _tmpBlock?['block_no']?.toString(),
-                    'projectName': _tmpBranch?['brn_name']?.toString(),
-                    'blockName': _tmpBlock?['block_name']?.toString(),
-                  });
-                }
-                    : null,
+                    _hasSelection
+                        ? () {
+                          Navigator.of(context).pop(<String, dynamic>{
+                            'branchCode': _tmpBranch?['brn_code']?.toString(),
+                            'blockNo':
+                                _tmpBlock?['block_code']?.toString() ??
+                                _tmpBlock?['block_no']?.toString(),
+                            'projectName': _tmpBranch?['brn_name']?.toString(),
+                            'blockName': _tmpBlock?['block_name']?.toString(),
+                          });
+                        }
+                        : null,
                 child: const Text(
                   'Show Map',
                   style: TextStyle(fontSize: 16,color: Colors.white, fontWeight: FontWeight.w600),
@@ -316,13 +314,13 @@ class _MyFilterSheetMapInventroyState extends State<MyFilterSheetMapInventroy> {
   }
 
   Widget buildTextHeader(
-      String text, {
-        double? fontSize,
-        EdgeInsetsGeometry? margin,
-        Alignment? alignment,
-        FontWeight? fontWeight,
-        Color? color,
-      }) {
+    String text, {
+    double? fontSize,
+    EdgeInsetsGeometry? margin,
+    Alignment? alignment,
+    FontWeight? fontWeight,
+    Color? color,
+  }) {
     return Text(
       text,
       style: TextStyle(

@@ -24,7 +24,9 @@ import 'package:pakland/features/billing/presentation/screens/bill_reg_no_screen
 import 'package:pakland/features/billing/presentation/screens/check_form_number_screen.dart';
 import 'package:pakland/features/billing/presentation/screens/payment_plans_screen.dart';
 import 'package:pakland/features/auth/presentation/screens/login_screen.dart';
+import 'package:pakland/features/authorize_dealers/presentation/screens/authorize_dealors_screen.dart';
 
+import '../../../accounts/presentation/screens/dealers_accounts_screen.dart';
 import '../../../digital_map/digital_map_logs.dart';
 
 class DashboardMenus extends StatefulWidget {
@@ -71,6 +73,10 @@ class _DashboardMenusState extends State<DashboardMenus> {
         return PrivacyPolicyScreen();
       case 'form validation':
         return VerifyFormNumberScreen();
+      case 'authorizedealer':
+        return AuthorizeDealorsScreen();
+      case 'accounts':
+        return const DealersAccountsScreen();
       default:
         return Container();
     }
@@ -82,6 +88,8 @@ class _DashboardMenusState extends State<DashboardMenus> {
       'cms',
       'billing',
       'online payments',
+      'accounts',
+      'digitalmap',
     ];
     return loginRequiredTabs.contains(tabName.toLowerCase());
   }

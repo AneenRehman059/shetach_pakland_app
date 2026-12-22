@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pakland/core/widgets/responsive_body.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +24,7 @@ class BookingScreen extends StatefulWidget {
   final String? initialPlotSize;
   final String? initialPlotNature;
   final String? initialPlotType;
+  final String? initialPlotTypeCode;
   final String? initialPlotNo;
 
   const BookingScreen({
@@ -34,6 +36,7 @@ class BookingScreen extends StatefulWidget {
     this.initialPlotSize,
     this.initialPlotNature,
     this.initialPlotType,
+    this.initialPlotTypeCode,
     this.initialPlotNo,
   });
 
@@ -43,23 +46,77 @@ class BookingScreen extends StatefulWidget {
           (initialPlotSize ?? '').isNotEmpty ||
           (initialPlotNature ?? '').isNotEmpty ||
           (initialPlotType ?? '').isNotEmpty ||
+          (initialPlotTypeCode ?? '').isNotEmpty ||
           (initialPlotNo ?? '').isNotEmpty;
 
   @override
   State<BookingScreen> createState() => _BookingScreenState();
 }
 
+class _Metrics {
+  final double pagePad;
+  final double cardPad;
+  final double rowGap;
+  final double colGap;
+  final double labelH;
+  final double buttonH;
+  final double belowGap;
+  final double minField;
+  final double maxField;
+
+  const _Metrics({
+    required this.pagePad,
+    required this.cardPad,
+    required this.rowGap,
+    required this.colGap,
+    required this.labelH,
+    required this.buttonH,
+    required this.belowGap,
+    required this.minField,
+    required this.maxField,
+  });
+
+  static const normal = _Metrics(
+    pagePad: 14, cardPad: 14, rowGap: 12, colGap: 12, labelH: 22,
+    buttonH: 50, belowGap: 14, minField: 38, maxField: 50,
+  );
+
+  static const dense = _Metrics(
+    pagePad: 8, cardPad: 10, rowGap: 8, colGap: 8, labelH: 20,
+    buttonH: 44, belowGap: 8, minField: 34, maxField: 46,
+  );
+
+  _Metrics withLabelH(double v) => _Metrics(
+    pagePad: pagePad,
+    cardPad: cardPad,
+    rowGap: rowGap,
+    colGap: colGap,
+    labelH: v,
+    buttonH: buttonH,
+    belowGap: belowGap,
+    minField: minField,
+    maxField: maxField,
+  );
+
+  /// Height of everything except the input fields themselves.
+  double fixed(int rows) =>
+      pagePad * 2 +
+          cardPad * 2 +
+          labelH * rows +
+          rowGap * (rows - 1) +
+          belowGap +
+          buttonH;
+}
+
 class _BookingScreenState extends State<BookingScreen> {
-  static const double _pagePadding = 14;
-  static const double _cardPadding = 14;
-  static const double _rowGap = 12;
-  static const double _colGap = 12;
-  static const double _labelHeight = 22;
-  static const double _buttonHeight = 50;
   static const double _fieldRadius = 12;
   static const double _bannerHeight = 58;
-  static const double _belowCardGap = 14;
-  static const int _rowCount = 7;
+  static const double _labelFontSize = 12.5;
+  static const double _labelLineHeight = 1.3;
+
+  // Spacing set + column count chosen per build (see build()).
+  _Metrics _m = _Metrics.normal;
+  int _cols = 2;
 
   static const Color _fieldBorder = Color(0xFFDCE3EC);
   static const Color _fieldFill = Color(0xFFF8FAFC);
@@ -72,8 +129,6 @@ class _BookingScreenState extends State<BookingScreen> {
 
   bool _submitted = false;
 
-  // Mobile field: country picker (default Pakistan, same as SignUp screen).
-  // contactController holds only the national number (no country code).
   String _initialCountryCode = 'PK';
   Country _country = countries.firstWhere((c) => c.code == 'PK');
 
@@ -83,7 +138,7 @@ class _BookingScreenState extends State<BookingScreen> {
   final TextEditingController emailController = TextEditingController();
   final TextEditingController plotNoController = TextEditingController();
 
-  // Focus nodes: rebuild ke bawajood focus barqarar rakhte hain
+  // Focus nodes: keep focus stable across rebuilds
   final FocusNode _nameFocus = FocusNode();
   final FocusNode _mobileFocus = FocusNode();
   final FocusNode _cityFocus = FocusNode();
@@ -97,7 +152,6 @@ class _BookingScreenState extends State<BookingScreen> {
   void initState() {
     super.initState();
     _resetForm();
-    // Map se aaya hua Plot No foran fill kar do (koi wait nahi chahiye)
     final prefillPlotNo = (widget.initialPlotNo ?? '').trim();
     if (prefillPlotNo.isNotEmpty) {
       plotNoController.text = _limit(prefillPlotNo, 20);
@@ -180,7 +234,8 @@ class _BookingScreenState extends State<BookingScreen> {
 
   String _extractCity(String address) {
     if (address.isEmpty) return '';
-    final parts = address
+    final parts =
+    address
         .split(RegExp(r'[,\n]'))
         .map((p) => p.trim())
         .where((p) => p.isNotEmpty)
@@ -193,8 +248,6 @@ class _BookingScreenState extends State<BookingScreen> {
     return parts.length > 1 ? parts.last : '';
   }
 
-  /// Stored mobile can be "923001234567", "03001234567" or another country's
-  /// number. Split it into (country, national number) for the phone field.
   void _applyStoredMobile(String raw) {
     var digits = raw.replaceAll(RegExp(r'\D'), '');
     if (digits.startsWith('00')) digits = digits.substring(2);
@@ -228,8 +281,6 @@ class _BookingScreenState extends State<BookingScreen> {
     _initialCountryCode = match.code;
     contactController.text = national;
   }
-
-  /// National number without leading zeros.
   String get _nationalNumber => contactController.text
       .replaceAll(RegExp(r'\D'), '')
       .replaceFirst(RegExp(r'^0+'), '');
@@ -237,13 +288,13 @@ class _BookingScreenState extends State<BookingScreen> {
   bool get _isPhoneValid =>
       _nationalNumber.length >= _country.minLength &&
           _nationalNumber.length <= _country.maxLength;
-
-  /// Full international number without "+", e.g. 923001234567
-  /// (same format SignUp screen sends).
   String get _fullContactNo => '${_country.dialCode}$_nationalNumber';
 
-  InputDecoration _phoneDecoration(double fontSize, double verticalPad,
-      bool hasError) {
+  InputDecoration _phoneDecoration(
+      double fontSize,
+      double verticalPad,
+      bool hasError,
+      ) {
     OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(_fieldRadius),
       borderSide: BorderSide(color: color, width: width),
@@ -264,8 +315,10 @@ class _BookingScreenState extends State<BookingScreen> {
       ),
       border: border(idle, hasError ? 1.4 : 1),
       enabledBorder: border(idle, hasError ? 1.4 : 1),
-      focusedBorder:
-      border(hasError ? Colors.red.shade400 : AppColors.appColor, 1.6),
+      focusedBorder: border(
+        hasError ? Colors.red.shade400 : AppColors.appColor,
+        1.6,
+      ),
     );
   }
 
@@ -318,112 +371,149 @@ class _BookingScreenState extends State<BookingScreen> {
   }
 
   String _norm(String? s) => (s ?? '').trim().toLowerCase();
+  String _key(String? s) =>
+      (s ?? '').toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
   String? _matchIgnoreCase(Iterable<String> options, String? wanted) {
-    final w = _norm(wanted);
+    final w = _key(wanted);
     if (w.isEmpty) return null;
     for (final o in options) {
-      if (_norm(o) == w) return o;
+      if (_key(o) == w) return o;
     }
     return null;
   }
 
-  Future<void> _applyPrefill() async {
-    final hasProject = (widget.initialProject ?? '').isNotEmpty ||
-        (widget.initialBranchCode ?? '').isNotEmpty;
+  String? _findPlotTypeCode() {
+    final wantedText = _key(widget.initialPlotType);
+    final wantedCode = _key(widget.initialPlotTypeCode);
+    if (wantedText.isEmpty && wantedCode.isEmpty) return null;
 
-    if (hasProject) {
-      final loaded =
-      await _waitFor(() => bookingController.branches.length > 1);
-      if (!loaded) return;
+    for (final type in bookingController.plotTypes) {
+      final code = _key((type["plot_type"] ?? "").toString());
+      final desc = _key((type["plot_type_desc"] ?? "").toString());
+      if ((wantedCode.isNotEmpty &&
+          (code == wantedCode || desc == wantedCode)) ||
+          (wantedText.isNotEmpty &&
+              (code == wantedText || desc == wantedText))) {
+        return (type["plot_type"] ?? "").toString();
+      }
+    }
 
-      String? projectName;
-      for (final branch in bookingController.branches.sublist(1)) {
-        final name = (branch["brn_name"] ?? "").toString().trim();
-        final code = (branch["brn_code"] ?? "").toString().trim();
-        if ((_norm(name) == _norm(widget.initialProject) && name.isNotEmpty) ||
-            (_norm(code) == _norm(widget.initialBranchCode) &&
-                code.isNotEmpty)) {
-          projectName = name;
-          break;
+    final w = wantedText.isNotEmpty ? wantedText : wantedCode;
+    if (w.length >= 3) {
+      for (final type in bookingController.plotTypes) {
+        final desc = _key((type["plot_type_desc"] ?? "").toString());
+        if (desc.isNotEmpty && (desc.contains(w) || w.contains(desc))) {
+          return (type["plot_type"] ?? "").toString();
         }
       }
+    }
+    return null;
+  }
 
-      if (projectName != null) {
-        setState(() {
-          selectedProject = projectName;
-          selectedBlock = null;
-          selectedPlotSize = null;
-        });
-        bookingController.plotSizes.clear();
-        bookingController.selectedBlockName.value = "";
-        bookingController.selectedBlockCode.value = "";
-        bookingController.selectBranch(projectName);
-        if ((widget.initialBlock ?? '').isNotEmpty) {
-          final hasBlocks = await _waitFor(
-                  () => bookingController.blocks.isNotEmpty,
-              timeoutMs: 5000);
-          if (hasBlocks && mounted) {
-            final blockNames = bookingController.blocks
-                .map((b) => (b["block_name"] ?? "").toString());
-            final match = _matchIgnoreCase(blockNames, widget.initialBlock);
-            if (match != null) {
-              setState(() => selectedBlock = match);
-              bookingController.plotSizes.clear();
-              bookingController.selectBlock(match);
-              // give controller a moment to refresh plot sizes for the block
-              await Future.delayed(const Duration(milliseconds: 300));
-            }
-          }
-        }
-        if ((widget.initialPlotSize ?? '').isNotEmpty) {
-          final hasSizes = await _waitFor(
-                  () => bookingController.plotSizes.isNotEmpty,
-              timeoutMs: 6000);
-          if (hasSizes && mounted) {
-            final codes = bookingController.plotSizes
-                .map((p) => (p["plot_size_code"] ?? "").toString())
-                .where((c) => c.isNotEmpty);
-            final match = _matchIgnoreCase(codes, widget.initialPlotSize);
-            if (match != null) setState(() => selectedPlotSize = match);
-          }
+  Future<void> _prefillProject() async {
+    final loaded = await _waitFor(() => bookingController.branches.length > 1);
+    if (!loaded) return;
+
+    String? projectName;
+    for (final branch in bookingController.branches.sublist(1)) {
+      final name = (branch["brn_name"] ?? "").toString().trim();
+      final code = (branch["brn_code"] ?? "").toString().trim();
+      if ((_norm(name) == _norm(widget.initialProject) && name.isNotEmpty) ||
+          (_norm(code) == _norm(widget.initialBranchCode) && code.isNotEmpty)) {
+        projectName = name;
+        break;
+      }
+    }
+    if (projectName == null) return;
+
+    setState(() {
+      selectedProject = projectName;
+      selectedBlock = null;
+      selectedPlotSize = null;
+    });
+    bookingController.plotSizes.clear();
+    bookingController.selectedBlockName.value = "";
+    bookingController.selectedBlockCode.value = "";
+    bookingController.selectBranch(projectName);
+
+    if ((widget.initialBlock ?? '').isNotEmpty) {
+      final hasBlocks = await _waitFor(
+            () => bookingController.blocks.isNotEmpty,
+        timeoutMs: 5000,
+      );
+      if (hasBlocks && mounted) {
+        final blockNames = bookingController.blocks.map(
+              (b) => (b["block_name"] ?? "").toString(),
+        );
+        final match = _matchIgnoreCase(blockNames, widget.initialBlock);
+        if (match != null) {
+          setState(() => selectedBlock = match);
+          bookingController.plotSizes.clear();
+          bookingController.selectBlock(match);
+          // give controller a moment to refresh plot sizes for the block
+          await Future.delayed(const Duration(milliseconds: 300));
         }
       }
     }
 
+    if ((widget.initialPlotSize ?? '').isNotEmpty) {
+      final hasSizes = await _waitFor(
+            () => bookingController.plotSizes.isNotEmpty,
+        timeoutMs: 6000,
+      );
+      if (hasSizes && mounted) {
+        final codes = bookingController.plotSizes
+            .map((p) => (p["plot_size_code"] ?? "").toString())
+            .where((c) => c.isNotEmpty);
+        final match = _matchIgnoreCase(codes, widget.initialPlotSize);
+        if (match != null) setState(() => selectedPlotSize = match);
+      }
+    }
+  }
+
+  Future<void> _applyPrefill() async {
+    final hasProject =
+        (widget.initialProject ?? '').isNotEmpty ||
+            (widget.initialBranchCode ?? '').isNotEmpty;
+    try {
+      if (hasProject) await _prefillProject();
+    } catch (e) {
+      debugPrint('[Booking] project prefill error: $e');
+    }
     if (!mounted) return;
     final nature = _norm(widget.initialPlotNature);
     if (nature.isNotEmpty) {
       String? mapped;
-      if (nature.contains('comm')) {
+      if (nature.contains('comm') || nature == 'c') {
         mapped = 'Commercial';
-      } else if (nature.contains('resi')) {
+      } else if (nature.contains('resi') || nature == 'r') {
         mapped = 'Residential';
       }
       if (mapped != null) setState(() => selectedPlotNatureCode = mapped);
     }
-    if ((widget.initialPlotType ?? '').isNotEmpty) {
-      final hasTypes = await _waitFor(
-              () => bookingController.plotTypes.isNotEmpty,
-          timeoutMs: 5000);
-      if (hasTypes && mounted) {
-        for (final type in bookingController.plotTypes) {
-          final code = (type["plot_type"] ?? "").toString();
-          final desc = (type["plot_type_desc"] ?? "").toString();
-          if (_norm(code) == _norm(widget.initialPlotType) ||
-              _norm(desc) == _norm(widget.initialPlotType)) {
-            setState(() => selectedPlotType = type["plot_type"]);
-            break;
-          }
-        }
+    if ((widget.initialPlotType ?? '').isNotEmpty ||
+        (widget.initialPlotTypeCode ?? '').isNotEmpty) {
+      final found = await _waitFor(
+            () => _findPlotTypeCode() != null,
+        timeoutMs: 8000,
+      );
+      if (!mounted) return;
+      if (found) {
+        setState(() => selectedPlotType = _findPlotTypeCode());
+      } else {
+        debugPrint(
+          '[Booking] plot type "${widget.initialPlotType}" / '
+              'code "${widget.initialPlotTypeCode}" not found in: '
+              '${bookingController.plotTypes}',
+        );
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    const bool isSmallScreen = false;
-    const bool isTablet = false;
+    final mq = MediaQuery.of(context);
 
     return Scaffold(
       backgroundColor: AppColors.bgColor,
@@ -433,62 +523,100 @@ class _BookingScreenState extends State<BookingScreen> {
       ),
       body: ResponsiveBody(
         child: SafeArea(
-          child: Container(
-            decoration: BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage(ImageConstant.book),
-                opacity: 0.08,
-                fit: BoxFit.contain,
-                alignment: Alignment.bottomCenter,
-              ),
+          // Fixed-height fields: huge system font sizes would clip descenders
+          // (e.g. the "y" in City), so cap the text scale on this screen.
+          child: MediaQuery(
+            data: mq.copyWith(
+              textScaleFactor: mq.textScaleFactor.clamp(1.0, 1.15).toDouble(),
             ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                // FIX 1: Keyboard khulne par maxHeight chhoti ho jati hai.
-                // Keyboard ki height wapas add kar ke "stable" height nikalte
-                // hain, taake showBanner / fieldHeight keyboard se na badlein.
-                final double keyboard = MediaQuery.of(context).viewInsets.bottom;
-                final double stableMaxHeight = constraints.maxHeight + keyboard;
+            child: Container(
+              decoration: BoxDecoration(
+                image: DecorationImage(
+                  image: AssetImage(ImageConstant.book),
+                  opacity: 0.08,
+                  fit: BoxFit.contain,
+                  alignment: Alignment.bottomCenter,
+                ),
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final double keyboard =
+                      MediaQuery.of(context).viewInsets.bottom;
+                  final double stableMaxHeight =
+                      constraints.maxHeight + keyboard;
+                  final double width = constraints.maxWidth;
 
-                final double fixedSpace = (_pagePadding * 2) +
-                    (_cardPadding * 2) +
-                    (_labelHeight * _rowCount) +
-                    (_rowGap * (_rowCount - 1)) +
-                    _belowCardGap +
-                    _buttonHeight;
+                  // Label ki height text size ke hisab se: fixed height hone par
+                  // bari font (tablet) me "y" / "j" ka neecha hissa kat jata tha.
+                  final double textScale =
+                      MediaQuery.of(context).textScaleFactor;
+                  final double labelNeeded =
+                  (_labelFontSize * textScale * _labelLineHeight + 6)
+                      .ceilToDouble();
+                  final _Metrics normalM = _Metrics.normal.withLabelH(
+                      math.max(_Metrics.normal.labelH, labelNeeded));
+                  final _Metrics denseM = _Metrics.dense.withLabelH(
+                      math.max(_Metrics.dense.labelH, labelNeeded));
 
-                const double maxField = isTablet ? 56.0 : 50.0;
-                const double minField = 38.0;
+                  // 1) Try the normal 2-column layout (7 rows).
+                  _Metrics m = normalM;
+                  int cols = 2;
+                  final bool normalFits =
+                      (stableMaxHeight - m.fixed(7)) / 7 >= m.minField;
 
-                final double withBanner =
-                    (stableMaxHeight - fixedSpace - _bannerHeight - _rowGap) /
-                        _rowCount;
-                final bool showBanner = withBanner >= 42;
+                  // 2) Not enough height (tablet landscape / small phone):
+                  //    use tighter spacing, and 3 columns when wide enough.
+                  if (!normalFits) {
+                    m = denseM;
+                    cols = width >= 520 ? 3 : 2;
+                  }
+                  final int rows = cols == 3 ? 4 : 7;
 
-                final double available = stableMaxHeight -
-                    fixedSpace -
-                    (showBanner ? _bannerHeight + _rowGap : 0);
-                final double fieldHeight =
-                (available / _rowCount).clamp(minField, maxField).toDouble();
+                  bool showBanner = false;
+                  if (normalFits) {
+                    final double withBanner =
+                        (stableMaxHeight -
+                            m.fixed(rows) -
+                            _bannerHeight -
+                            m.rowGap) /
+                            rows;
+                    showBanner = withBanner >= 42;
+                  }
+                  final double bannerSpace =
+                  showBanner ? _bannerHeight + m.rowGap : 0;
 
-                const double fontSize =
-                isSmallScreen ? 12.5 : (isTablet ? 15 : 13.5);
+                  final double fieldHeight =
+                  ((stableMaxHeight - m.fixed(rows) - bannerSpace) / rows)
+                      .clamp(m.minField, m.maxField)
+                      .toDouble();
 
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                        maxWidth: isTablet ? 640 : double.infinity),
+                  final double needed =
+                      m.fixed(rows) + bannerSpace + fieldHeight * rows;
+                  // Whole form fits: lock scrolling. Keyboard open / still too
+                  // tall: allow scrolling.
+                  final bool lockScroll =
+                      needed <= stableMaxHeight + 0.5 && keyboard == 0;
+
+                  _m = m;
+                  _cols = cols;
+                  const double fontSize = 13.5;
+
+                  return Center(
                     child: SingleChildScrollView(
-                      physics: const ClampingScrollPhysics(),
+                      physics:
+                      lockScroll
+                          ? const NeverScrollableScrollPhysics()
+                          : const ClampingScrollPhysics(),
                       keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.all(_pagePadding),
+                      padding: EdgeInsets.all(m.pagePad),
                       child: Obx(
-                              () => _buildForm(fieldHeight, fontSize, showBanner)),
+                            () => _buildForm(fieldHeight, fontSize, showBanner),
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -496,26 +624,263 @@ class _BookingScreenState extends State<BookingScreen> {
     );
   }
 
+
   Widget _buildForm(double h, double fontSize, bool showBanner) {
     final loading = bookingController.isLoading.value;
+
+    final Widget projectField =               _field(
+      label: 'Project',
+      isRequired: true,
+      child: _dropdown(
+        height: h,
+        fontSize: fontSize,
+        icon: Icons.domain_rounded,
+        hint: loading ? "Loading projects..." : "Select Project",
+        value: selectedProject,
+        hasError: _submitted && selectedProject == null,
+        items:
+        bookingController.branches.length > 1
+            ? bookingController.branches.sublist(1).map((branch) {
+          final name = branch["brn_name"]?.trim() ?? "";
+          return DropdownMenuItem<String>(
+            value: name,
+            child: _ellipsis(name, fontSize),
+          );
+        }).toList()
+            : [],
+        onChanged:
+        loading
+            ? null
+            : (value) {
+          setState(() {
+            selectedProject = value;
+            selectedBlock = null;
+            selectedPlotSize = null;
+          });
+          bookingController.plotSizes.clear();
+          bookingController.selectedBlockName.value = "";
+          bookingController.selectedBlockCode.value = "";
+          bookingController.selectBranch(value ?? "");
+        },
+      ),
+    );
+
+    final Widget blockField =                 _field(
+      label: 'Block/Floor',
+      child: _dropdown(
+        height: h,
+        fontSize: fontSize,
+        icon: Icons.layers_rounded,
+        hint: loading ? "Loading..." : "Select Block",
+        value: selectedBlock,
+        items:
+        bookingController.blocks.map((block) {
+          final name = (block["block_name"] ?? "").toString();
+          return DropdownMenuItem<String>(
+            value: name,
+            child: _ellipsis(name, fontSize),
+          );
+        }).toList(),
+        onChanged:
+        loading
+            ? null
+            : (value) {
+          setState(() => selectedBlock = value);
+          bookingController.selectBlock(value ?? "");
+        },
+      ),
+    );
+
+    final Widget plotNoField =                 _field(
+      label: 'Plot No.',
+      child: _textField(
+        height: h,
+        fontSize: fontSize,
+        icon: Icons.tag_rounded,
+        controller: plotNoController,
+        focusNode: _plotNoFocus,
+        hint: 'Add Plot No.',
+        maxLength: 20,
+        keyboardType: TextInputType.text,
+        textCapitalization: TextCapitalization.characters,
+        textInputAction: TextInputAction.next,
+      ),
+    );
+
+    final Widget sizeField =                 _field(
+      label: 'Plot/Unit Size',
+      isRequired: true,
+      child: _dropdown(
+        height: h,
+        fontSize: fontSize,
+        icon: Icons.straighten_rounded,
+        hint: loading ? "Loading..." : "Select Size",
+        value: selectedPlotSize,
+        hasError: _submitted && selectedPlotSize == null,
+        items:
+        bookingController.plotSizes
+            .map(
+              (plot) =>
+              (plot["plot_size_code"] ?? "").toString(),
+        )
+            .where((code) => code.isNotEmpty)
+            .toSet()
+            .map(
+              (code) => DropdownMenuItem<String>(
+            value: code,
+            child: _ellipsis(code, fontSize),
+          ),
+        )
+            .toList(),
+        onChanged:
+        loading
+            ? null
+            : (value) =>
+            setState(() => selectedPlotSize = value),
+      ),
+    );
+
+    final Widget natureField =                 _field(
+      label: 'Plot/Unit Nature',
+      isRequired: true,
+      child: _dropdown(
+        height: h,
+        fontSize: fontSize,
+        icon: Icons.category_rounded,
+        hint: "Select Nature",
+        value: selectedPlotNatureCode,
+        hasError: _submitted && selectedPlotNatureCode == null,
+        items: [
+          for (final nature in const ["Commercial", "Residential"])
+            DropdownMenuItem<String>(
+              value: nature,
+              child: _ellipsis(nature, fontSize),
+            ),
+        ],
+        onChanged:
+            (value) =>
+            setState(() => selectedPlotNatureCode = value),
+      ),
+    );
+
+    final Widget prefField =               _field(
+      label: 'Plot/Unit Preference',
+      isRequired: true,
+      child: _dropdown(
+        height: h,
+        fontSize: fontSize,
+        icon: Icons.star_rounded,
+        hint: loading ? "Loading..." : "Select Preference",
+        value: selectedPlotType,
+        hasError: _submitted && selectedPlotType == null,
+        items:
+        bookingController.plotTypes.map((type) {
+          return DropdownMenuItem<String>(
+            value: type["plot_type"],
+            child: _ellipsis(
+              (type["plot_type_desc"] ?? "").toString(),
+              fontSize,
+            ),
+          );
+        }).toList(),
+        onChanged:
+        loading
+            ? null
+            : (value) => setState(() => selectedPlotType = value),
+      ),
+    );
+
+    final Widget nameField =                 _field(
+      label: 'Name',
+      isRequired: true,
+      child: _textField(
+        height: h,
+        fontSize: fontSize,
+        icon: Icons.person_outline_rounded,
+        controller: nameController,
+        focusNode: _nameFocus,
+        hint: 'Add Name',
+        maxLength: 35,
+        keyboardType: TextInputType.name,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.next,
+        hasError: _submitted && nameController.text.trim().isEmpty,
+      ),
+    );
+
+    final Widget cityField =                 _field(
+      label: 'City',
+      child: _textField(
+        height: h,
+        fontSize: fontSize,
+        icon: Icons.location_city_rounded,
+        controller: cityController,
+        focusNode: _cityFocus,
+        hint: 'Add City',
+        maxLength: 100,
+        keyboardType: TextInputType.text,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.next,
+      ),
+    );
+
+    final Widget mobileField =               _field(
+      label: 'Mobile No.',
+      isRequired: true,
+      child: _phoneField(height: h, fontSize: fontSize),
+    );
+
+    final Widget emailField =               _field(
+      label: 'Email',
+      child: _textField(
+        height: h,
+        fontSize: fontSize,
+        icon: Icons.mail_outline_rounded,
+        controller: emailController,
+        focusNode: _emailFocus,
+        hint: 'Add Email',
+        maxLength: 200,
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.done,
+        isEmail: true,
+        hasError: _submitted && !_isEmailValidOrEmpty(),
+      ),
+    );
+
+    final List<Widget> rows =
+    _cols == 3
+        ? [
+      _gridRow([projectField, blockField, plotNoField]),
+      _gridRow([sizeField, natureField, prefField]),
+      _gridRow([nameField, cityField, mobileField]),
+      emailField,
+    ]
+        : [
+      projectField,
+      _gridRow([blockField, plotNoField]),
+      _gridRow([sizeField, natureField]),
+      prefField,
+      _gridRow([nameField, cityField]),
+      mobileField,
+      emailField,
+    ];
+
+    final List<Widget> cardChildren = [];
+    for (int i = 0; i < rows.length; i++) {
+      if (i > 0) cardChildren.add(SizedBox(height: _m.rowGap));
+      cardChildren.add(rows[i]);
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // FIX 2: Visibility use kiya hai taake Column ke children ki
-        // position kabhi shift na ho (warna card ka state reset hota hai).
-        Visibility(
-          visible: showBanner,
-          child: Column(
-            children: [
-              _buildBanner(),
-              const SizedBox(height: _rowGap),
-            ],
-          ),
-        ),
+        if (showBanner) ...[
+          _buildBanner(),
+          SizedBox(height: _m.rowGap),
+        ],
 
         Container(
-          padding: const EdgeInsets.all(_cardPadding),
+          padding: EdgeInsets.all(_m.cardPad),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
@@ -529,227 +894,13 @@ class _BookingScreenState extends State<BookingScreen> {
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _field(
-                label: 'Project',
-                isRequired: true,
-                child: _dropdown(
-                  height: h,
-                  fontSize: fontSize,
-                  icon: Icons.domain_rounded,
-                  hint: loading ? "Loading projects..." : "Select Project",
-                  value: selectedProject,
-                  hasError: _submitted && selectedProject == null,
-                  items: bookingController.branches.length > 1
-                      ? bookingController.branches.sublist(1).map((branch) {
-                    final name = branch["brn_name"]?.trim() ?? "";
-                    return DropdownMenuItem<String>(
-                      value: name,
-                      child: _ellipsis(name, fontSize),
-                    );
-                  }).toList()
-                      : [],
-                  onChanged: loading
-                      ? null
-                      : (value) {
-                    setState(() {
-                      selectedProject = value;
-                      selectedBlock = null;
-                      selectedPlotSize = null;
-                    });
-                    bookingController.plotSizes.clear();
-                    bookingController.selectedBlockName.value = "";
-                    bookingController.selectedBlockCode.value = "";
-                    bookingController.selectBranch(value ?? "");
-                  },
-                ),
-              ),
-              const SizedBox(height: _rowGap),
-
-              _twoColumns(
-                _field(
-                  label: 'Block/Floor',
-                  child: _dropdown(
-                    height: h,
-                    fontSize: fontSize,
-                    icon: Icons.layers_rounded,
-                    hint: loading ? "Loading..." : "Select Block",
-                    value: selectedBlock,
-                    items: bookingController.blocks.map((block) {
-                      final name = (block["block_name"] ?? "").toString();
-                      return DropdownMenuItem<String>(
-                        value: name,
-                        child: _ellipsis(name, fontSize),
-                      );
-                    }).toList(),
-                    onChanged: loading
-                        ? null
-                        : (value) {
-                      setState(() => selectedBlock = value);
-                      bookingController.selectBlock(value ?? "");
-                    },
-                  ),
-                ),
-                _field(
-                  label: 'Plot No.',
-                  child: _textField(
-                    height: h,
-                    fontSize: fontSize,
-                    icon: Icons.tag_rounded,
-                    controller: plotNoController,
-                    focusNode: _plotNoFocus,
-                    hint: 'Add Plot No.',
-                    maxLength: 20,
-                    keyboardType: TextInputType.text,
-                    textCapitalization: TextCapitalization.characters,
-                    textInputAction: TextInputAction.next,
-                  ),
-                ),
-              ),
-              const SizedBox(height: _rowGap),
-
-              _twoColumns(
-                _field(
-                  label: 'Plot/Unit Size',
-                  isRequired: true,
-                  child: _dropdown(
-                    height: h,
-                    fontSize: fontSize,
-                    icon: Icons.straighten_rounded,
-                    hint: loading ? "Loading..." : "Select Size",
-                    value: selectedPlotSize,
-                    hasError: _submitted && selectedPlotSize == null,
-                    items: bookingController.plotSizes
-                        .map((plot) =>
-                        (plot["plot_size_code"] ?? "").toString())
-                        .where((code) => code.isNotEmpty)
-                        .toSet()
-                        .map((code) => DropdownMenuItem<String>(
-                      value: code,
-                      child: _ellipsis(code, fontSize),
-                    ))
-                        .toList(),
-                    onChanged: loading
-                        ? null
-                        : (value) => setState(() => selectedPlotSize = value),
-                  ),
-                ),
-                _field(
-                  label: 'Plot/Unit Nature',
-                  isRequired: true,
-                  child: _dropdown(
-                    height: h,
-                    fontSize: fontSize,
-                    icon: Icons.category_rounded,
-                    hint: "Select Nature",
-                    value: selectedPlotNatureCode,
-                    hasError: _submitted && selectedPlotNatureCode == null,
-                    items: [
-                      for (final nature in const ["Commercial", "Residential"])
-                        DropdownMenuItem<String>(
-                          value: nature,
-                          child: _ellipsis(nature, fontSize),
-                        ),
-                    ],
-                    onChanged: (value) =>
-                        setState(() => selectedPlotNatureCode = value),
-                  ),
-                ),
-              ),
-              const SizedBox(height: _rowGap),
-
-              _field(
-                label: 'Plot/Unit Preference',
-                isRequired: true,
-                child: _dropdown(
-                  height: h,
-                  fontSize: fontSize,
-                  icon: Icons.star_rounded,
-                  hint: loading ? "Loading..." : "Select Preference",
-                  value: selectedPlotType,
-                  hasError: _submitted && selectedPlotType == null,
-                  items: bookingController.plotTypes.map((type) {
-                    return DropdownMenuItem<String>(
-                      value: type["plot_type"],
-                      child: _ellipsis(
-                        (type["plot_type_desc"] ?? "").toString(),
-                        fontSize,
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: loading
-                      ? null
-                      : (value) => setState(() => selectedPlotType = value),
-                ),
-              ),
-              const SizedBox(height: _rowGap),
-
-              _twoColumns(
-                _field(
-                  label: 'Name',
-                  isRequired: true,
-                  child: _textField(
-                    height: h,
-                    fontSize: fontSize,
-                    icon: Icons.person_outline_rounded,
-                    controller: nameController,
-                    focusNode: _nameFocus,
-                    hint: 'Add Name',
-                    maxLength: 35,
-                    keyboardType: TextInputType.name,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    hasError: _submitted && nameController.text.trim().isEmpty,
-                  ),
-                ),
-                _field(
-                  label: 'City',
-                  child: _textField(
-                    height: h,
-                    fontSize: fontSize,
-                    icon: Icons.location_city_rounded,
-                    controller: cityController,
-                    focusNode: _cityFocus,
-                    hint: 'Add City',
-                    maxLength: 100,
-                    keyboardType: TextInputType.text,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                  ),
-                ),
-              ),
-              const SizedBox(height: _rowGap),
-
-              _field(
-                label: 'Mobile No.',
-                isRequired: true,
-                child: _phoneField(height: h, fontSize: fontSize),
-              ),
-              const SizedBox(height: _rowGap),
-
-              _field(
-                label: 'Email',
-                child: _textField(
-                  height: h,
-                  fontSize: fontSize,
-                  icon: Icons.mail_outline_rounded,
-                  controller: emailController,
-                  focusNode: _emailFocus,
-                  hint: 'Add Email',
-                  maxLength: 200,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.done,
-                  isEmail: true,
-                  hasError: _submitted && !_isEmailValidOrEmpty(),
-                ),
-              ),
-            ],
+            children: cardChildren,
           ),
         ),
-        const SizedBox(height: _belowCardGap),
+        SizedBox(height: _m.belowGap),
 
         SizedBox(
-          height: _buttonHeight,
+          height: _m.buttonH,
           child: CustomButton(
             text: 'Submit',
             onPressed: _submitForm,
@@ -760,6 +911,7 @@ class _BookingScreenState extends State<BookingScreen> {
       ],
     );
   }
+
 
   Widget _buildBanner() {
     return Container(
@@ -789,8 +941,11 @@ class _BookingScreenState extends State<BookingScreen> {
               color: Colors.white.withOpacity(0.18),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.home_work_rounded,
-                color: Colors.white, size: 21),
+            child: const Icon(
+              Icons.home_work_rounded,
+              color: Colors.white,
+              size: 21,
+            ),
           ),
           const SizedBox(width: 12),
           const Expanded(
@@ -823,14 +978,15 @@ class _BookingScreenState extends State<BookingScreen> {
     );
   }
 
-  Widget _twoColumns(Widget left, Widget right) {
+  Widget _gridRow(List<Widget> cells) {
+    final List<Widget> children = [];
+    for (int i = 0; i < cells.length; i++) {
+      if (i > 0) children.add(SizedBox(width: _m.colGap));
+      children.add(Expanded(child: cells[i]));
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: left),
-        const SizedBox(width: _colGap),
-        Expanded(child: right),
-      ],
+      children: children,
     );
   }
 
@@ -844,14 +1000,15 @@ class _BookingScreenState extends State<BookingScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: _labelHeight,
+          height: _m.labelH,
           child: Padding(
             padding: const EdgeInsets.only(left: 2, bottom: 5),
             child: Text.rich(
               TextSpan(
                 text: label,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: _labelFontSize,
+                  height: _labelLineHeight,
                   fontWeight: FontWeight.w600,
                   color: Color(0xFF2B3A42),
                 ),
@@ -888,9 +1045,12 @@ class _BookingScreenState extends State<BookingScreen> {
         borderRadius: BorderRadius.circular(_fieldRadius),
         color: _fieldFill,
         border: Border.all(
-          color: hasError
+          color:
+          hasError
               ? Colors.red.shade400
-              : (filled ? AppColors.appColor.withOpacity(0.6) : _fieldBorder),
+              : (filled
+              ? AppColors.appColor.withOpacity(0.6)
+              : _fieldBorder),
           width: hasError ? 1.4 : 1,
         ),
       );
@@ -906,8 +1066,6 @@ class _BookingScreenState extends State<BookingScreen> {
     bool hasError = false,
   }) {
     final bool disabled = onChanged == null;
-
-    // Safety: DropdownButton asserts if value isn't in items.
     final String? safeValue =
     (value != null && items.any((i) => i.value == value)) ? value : null;
 
@@ -934,9 +1092,11 @@ class _BookingScreenState extends State<BookingScreen> {
           ),
           Colors.grey.shade500,
         ),
-        selectedItemBuilder: (context) => items
-            .map((item) => withIcon(item.child, AppColors.appColor))
-            .toList(),
+        selectedItemBuilder:
+            (context) =>
+            items
+                .map((item) => withIcon(item.child, AppColors.appColor))
+                .toList(),
         items: items,
         value: safeValue,
         onChanged: onChanged,
@@ -944,8 +1104,10 @@ class _BookingScreenState extends State<BookingScreen> {
           height: height,
           width: double.infinity,
           padding: const EdgeInsets.only(left: 12, right: 6),
-          decoration:
-          _boxDecoration(hasError: hasError, filled: safeValue != null),
+          decoration: _boxDecoration(
+            hasError: hasError,
+            filled: safeValue != null,
+          ),
           elevation: 0,
         ),
         iconStyleData: IconStyleData(
@@ -1003,8 +1165,6 @@ class _BookingScreenState extends State<BookingScreen> {
         isEmail && text.isNotEmpty && !_emailRegex.hasMatch(text);
     hasError = hasError || emailInvalid;
 
-    final double verticalPad = ((height - 22) / 2).clamp(4.0, 14.0).toDouble();
-
     OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(_fieldRadius),
       borderSide: BorderSide(color: color, width: width),
@@ -1021,7 +1181,11 @@ class _BookingScreenState extends State<BookingScreen> {
         textInputAction: textInputAction,
         textCapitalization: textCapitalization,
         maxLength: maxLength,
-        maxLines: 1,
+        // expands: the text area is the full field height (not height - padding),
+        // so tall glyphs / large fonts are never clipped at the bottom.
+        maxLines: null,
+        minLines: null,
+        expands: true,
         textAlignVertical: TextAlignVertical.center,
         cursorColor: AppColors.appColor,
         onChanged: (_) {
@@ -1032,10 +1196,17 @@ class _BookingScreenState extends State<BookingScreen> {
           isDense: true,
           counterText: '',
           prefixIcon: Icon(icon, size: 17, color: Colors.grey.shade500),
-          prefixIconConstraints:
-          const BoxConstraints(minWidth: 38, minHeight: 20),
-          suffixIcon: emailValid
-              ? const Icon(Icons.check_circle, color: Colors.green, size: 20)
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 38,
+            minHeight: 20,
+          ),
+          suffixIcon:
+          emailValid
+              ? const Icon(
+            Icons.check_circle,
+            color: Colors.green,
+            size: 20,
+          )
               : emailInvalid
               ? const Icon(Icons.error, color: Colors.red, size: 20)
               : null,
@@ -1048,12 +1219,7 @@ class _BookingScreenState extends State<BookingScreen> {
           ),
           filled: true,
           fillColor: _fieldFill,
-          contentPadding: EdgeInsets.only(
-            left: 0,
-            right: 12,
-            top: verticalPad,
-            bottom: verticalPad,
-          ),
+          contentPadding: const EdgeInsets.only(left: 0, right: 12),
           border: border(idle, hasError ? 1.4 : 1),
           enabledBorder: border(idle, hasError ? 1.4 : 1),
           focusedBorder: border(
@@ -1065,8 +1231,9 @@ class _BookingScreenState extends State<BookingScreen> {
     );
   }
 
-  static final RegExp _emailRegex =
-  RegExp(r'^[\w\.\-]+@[a-zA-Z0-9\-]+\.[a-zA-Z]{2,}$');
+  static final RegExp _emailRegex = RegExp(
+    r'^[\w\.\-]+@[a-zA-Z0-9\-]+\.[a-zA-Z]{2,}$',
+  );
 
   bool _isEmailValidOrEmpty() {
     final email = emailController.text;
@@ -1075,13 +1242,13 @@ class _BookingScreenState extends State<BookingScreen> {
 
   Future<String> _resolveOtpVia() async {
     final bool existed = Get.isRegistered<CommunicationPolicyController>();
-    final policy = existed
+    final policy =
+    existed
         ? Get.find<CommunicationPolicyController>()
         : Get.put(CommunicationPolicyController());
     if (existed) {
       await policy.fetchCommunicationPolicy();
     } else {
-
       await _waitFor(() => !policy.isLoading.value, timeoutMs: 10000);
     }
     return policy.otpMethod.value.value;
@@ -1110,14 +1277,17 @@ class _BookingScreenState extends State<BookingScreen> {
       otpVia: otpVia,
     );
 
-    final bool otpSent =
-    await bookingController.submitPlotBooking(payload, context);
+    final bool otpSent = await bookingController.submitPlotBooking(
+      payload,
+      context,
+    );
     if (!otpSent || !mounted) return;
 
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => VerifyBookingOtpScreen(
+        builder:
+            (_) => VerifyBookingOtpScreen(
           contactNo: _fullContactNo,
           bookingPayload: payload,
         ),
@@ -1166,8 +1336,6 @@ class _BookingScreenState extends State<BookingScreen> {
       );
       return;
     }
-
-    // Logged-in user => normal booking. Guest (user_id empty/null) => OTP flow.
     final userId = ((await _storage.read(key: "user_id")) ?? '').trim();
     if (!mounted) return;
     if (userId.isEmpty) {

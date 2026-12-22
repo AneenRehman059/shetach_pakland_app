@@ -163,15 +163,25 @@ class _VerifyBookingOtpScreenState extends State<VerifyBookingOtpScreen> {
                       ),
                       SizedBox(height: screenHeight * 0.03),
 
-                      Obx(() => Center(
-                        child: CustomButton(
-                          text: 'Verify',
-                          onPressed: _verifyOtp,
-                          isLoading: _verifyController.isLoading.value,
-                          autoWidth: true,
-                          borderRadius: 30,
-                        ),
-                      )),
+                      Obx(() {
+                        final bool isTablet = mediaQuery.size.shortestSide >= 600;
+                        final double buttonHeight = isTablet ? 60 : 50;
+                        final double buttonWidth =
+                        (screenWidth * 0.5).clamp(180.0, 280.0).toDouble();
+
+                        return Center(
+                          child: SizedBox(
+                            height: buttonHeight,
+                            width: buttonWidth,
+                            child: CustomButton(
+                              text: 'Verify',
+                              onPressed: _verifyOtp,
+                              isLoading: _verifyController.isLoading.value,
+                              borderRadius: 30,
+                            ),
+                          ),
+                        );
+                      }),
                       SizedBox(height: screenHeight * 0.02),
 
                       Row(

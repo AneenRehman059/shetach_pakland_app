@@ -226,17 +226,17 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
                     ),
                   ),
                 ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Padding(
-                    padding: EdgeInsets.only(right: size.width * 0.03, bottom: size.width * 0.07),
-                    child: _buildHeaderIconButton(
-                      icon: Icons.refresh_rounded,
-                      size: size,
-                      onPressed: _refresh,
-                    ),
-                  ),
-                ),
+                // Align(
+                //   alignment: Alignment.centerRight,
+                //   child: Padding(
+                //     padding: EdgeInsets.only(right: size.width * 0.03, bottom: size.width * 0.07),
+                //     child: _buildHeaderIconButton(
+                //       icon: Icons.refresh_rounded,
+                //       size: size,
+                //       onPressed: _refresh,
+                //     ),
+                //   ),
+                // ),
               ],
             ),
           ),
@@ -867,7 +867,7 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
                 Expanded(
                   child: _buildPaymentStat(
                     icon: Icons.task_alt_rounded,
-                    label: 'Received',
+                    label: 'Paid',
                     value: formatNumber(totalReceived.toStringAsFixed(0)),
                     size: size,
                   ),
@@ -1003,7 +1003,7 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
               ],
             ),
           ),
-          _TVIconButton(icon: Icons.refresh_rounded, onTap: _refresh),
+          // _TVIconButton(icon: Icons.refresh_rounded, onTap: _refresh),
         ]),
       ),
     );
@@ -1262,7 +1262,7 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
               Expanded(
                 child: _buildPaymentStatTV(
                   icon: Icons.task_alt_rounded,
-                  label: 'Received',
+                  label: 'Paid',
                   value: formatNumber(totalReceived.toStringAsFixed(0)),
                 ),
               ),

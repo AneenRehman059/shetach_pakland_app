@@ -48,6 +48,14 @@ class AppColors {
 
   static final dividerColor = fromRGBA(230, 179, 207, 1);
 
+  // Accounts / statements ke shared colors (pehle har screen me alag hard-coded the).
+  static const Color pageBg = Color(0xFFF2F6F8);
+  static const Color textInk = Color(0xFF14202B);
+  static const Color textMuted = Color(0xFF6B7785);
+  static const Color borderSoft = Color(0xFFE3EAEF);
+  static const Color creditGreen = Color(0xFF1E9E63);
+  static const Color debitRed = Color(0xFFD64545);
+
 
   static final darkBackgroundColor = fromRGBA(18, 18, 18, 1);
   static final darkSurfaceColor = fromRGBA(30, 30, 30, 1);

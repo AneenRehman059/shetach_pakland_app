@@ -40,6 +40,8 @@ class ImageConstant {
   static var bsm_adv = 'assets/images/bsm_devlopers.png';
   static var she_t = 'assets/images/she_t.png';
   static var book = 'assets/images/booking_bg.png';
+  static var transfer = 'assets/images/transfer.png';
+  static var paymen = 'assets/images/paymen.png';
 
   static var bsm_g = 'assets/images/bsm_g.jpg';
   static var ab1 = 'assets/images/ab1.png';

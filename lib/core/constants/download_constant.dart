@@ -112,23 +112,10 @@ class DownloadUtils {
   static Future<bool> requestPermission() async {
     if (Platform.isAndroid) {
       final androidInfo = await DeviceInfoPlugin().androidInfo;
-      final sdkVersion = androidInfo.version.sdkInt;
-
-      if (sdkVersion >= 33) {
-        final status = await Permission.manageExternalStorage.request();
-        return status.isGranted;
-      } else if (sdkVersion >= 29) {
-        final status = await Permission.storage.request();
-        return status.isGranted;
-      } else {
-        final status = await Permission.storage.request();
-        return status.isGranted;
-      }
-    } else if (Platform.isIOS) {
-      final status = await Permission.photos.request();
-      return status.isGranted;
+      // Android 11+ : Download folder mein nayi file ke liye permission nahi chahiye
+      if (androidInfo.version.sdkInt >= 30) return true;
+      return (await Permission.storage.request()).isGranted;
     }
-
     return true;
   }
 

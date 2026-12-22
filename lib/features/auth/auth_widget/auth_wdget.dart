@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'package:pakland/core/widgets/loader.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -95,6 +96,11 @@ class AuthGlassCard extends StatelessWidget {
 
   final double tint;
 
+  /// When true the card gets a blurred backdrop, a darker body, a brighter
+  /// border, a soft shadow and a thin brand-color accent line on top, so it
+  /// stands out clearly from the background video.
+  final bool prominent;
+
   const AuthGlassCard({
     super.key,
     required this.child,
@@ -102,34 +108,71 @@ class AuthGlassCard extends StatelessWidget {
     this.radius = 26,
     this.delayMs = 0,
     this.tint = 0.12,
+    this.prominent = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(radius);
+
+    final Widget body = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        border: Border.all(
+          color: Colors.white.withOpacity(prominent ? 0.40 : 0.28),
+          width: prominent ? 1.2 : 1,
+        ),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: prominent
+              ? [
+            Colors.white.withOpacity(0.18),
+            Colors.black.withOpacity(0.28),
+          ]
+              : [
+            Colors.white.withOpacity(0.14 + tint * 0.3),
+            Colors.black.withOpacity(tint),
+          ],
+        ),
+      ),
+      child: AuthFadeSlide(
+        delayMs: delayMs + 150,
+        offsetY: 0,
+        child: child,
+      ),
+    );
+
+    Widget card = body;
+
+    if (prominent) {
+      card = Container(
+        decoration: BoxDecoration(
+          borderRadius: borderRadius,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.35),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: borderRadius,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+            child: body,
+          ),
+        ),
+      );
+    }
+
     return AuthFadeSlide(
       delayMs: delayMs,
       fade: false,
       offsetY: 30,
-      child: Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: Colors.white.withOpacity(0.28), width: 1),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white.withOpacity(0.14 + tint * 0.3),
-              Colors.black.withOpacity(tint),
-            ],
-          ),
-        ),
-        child: AuthFadeSlide(
-          delayMs: delayMs + 150,
-          offsetY: 0,
-          child: child,
-        ),
-      ),
+      child: card,
     );
   }
 }
@@ -555,15 +598,26 @@ class AuthGlassCircle extends StatelessWidget {
   final VoidCallback onTap;
   final double size;
 
+  /// Optional overrides. When all are null the original glass look is used.
+  final List<Color>? gradientColors;
+  final Color? glowColor;
+  final Color? borderColor;
+  final double borderWidth;
+
   const AuthGlassCircle({
     super.key,
     required this.child,
     required this.onTap,
     this.size = 46,
+    this.gradientColors,
+    this.glowColor,
+    this.borderColor,
+    this.borderWidth = 1,
   });
 
   @override
   Widget build(BuildContext context) {
+    final colors = gradientColors;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -572,8 +626,28 @@ class AuthGlassCircle extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.white.withOpacity(0.14),
-          border: Border.all(color: Colors.white.withOpacity(0.25)),
+          color: colors == null ? Colors.white.withOpacity(0.14) : null,
+          gradient: colors == null
+              ? null
+              : LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: colors,
+          ),
+          border: Border.all(
+            color: borderColor ?? Colors.white.withOpacity(0.25),
+            width: borderWidth,
+          ),
+          boxShadow: glowColor == null
+              ? null
+              : [
+            BoxShadow(
+              color: glowColor!.withOpacity(0.55),
+              blurRadius: 16,
+              spreadRadius: 1,
+              offset: const Offset(0, 5),
+            ),
+          ],
         ),
         child: child,
       ),

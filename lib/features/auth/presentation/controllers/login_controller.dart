@@ -14,6 +14,8 @@ import 'package:pakland/features/auth/domain/usecases/logout_usecase.dart';
 import 'package:pakland/features/sos/data/repositories/sos_repo.dart';
 import 'package:pakland/features/company/presentation/controllers/get_company_controller.dart';
 
+import '../../../../core/widgets/loader.dart';
+
 class LoginController extends GetxController {
   var isLoading = false.obs;
   final LoginUseCase _loginUseCase = LoginUseCase(LoginRepository());
@@ -119,7 +121,34 @@ class LoginController extends GetxController {
     _profileUpdateController.add(null);
   }
 
+  // ---------------- Logout loader ----------------
+  void _showLogoutLoader() {
+    if (Get.isDialogOpen ?? false) return;
+    Get.dialog(
+      PopScope(
+        canPop: false, // back button se band na ho
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const AppLoader(size: 70),
+          ),
+        ),
+      ),
+      barrierDismissible: false, // bahar tap se band na ho
+      barrierColor: Colors.black54,
+    );
+  }
+
+  void _hideLogoutLoader() {
+    if (Get.isDialogOpen ?? false) Get.back();
+  }
+
   Future<void> logout() async {
+    _showLogoutLoader();
     try {
       isLoading.value = true;
 
@@ -137,9 +166,7 @@ class LoginController extends GetxController {
           print('❌ Logout API error: $e');
         }
 
-        if (userId != null && userId.isNotEmpty) {
-          await _clearFCMToken(userId);
-        }
+        await _clearFCMToken(userId);
 
         await _storage.delete(key: "fcm_token");
         await _storage.delete(key: "user_id");
@@ -150,13 +177,14 @@ class LoginController extends GetxController {
         await _storage.delete(key: "profile_image_path");
         await _storage.delete(key: "user_password");
 
-
         userType.value = "";
+      }
 
-        Get.offAll(() => LoginScreen());
-
-      }} catch (e) {
+      _hideLogoutLoader(); // navigate se pehle loader band
+      Get.offAll(() => LoginScreen());
+    } catch (e) {
       print('❌ Error during logout: $e');
+      _hideLogoutLoader();
       Get.offAll(() => LoginScreen());
     } finally {
       isLoading.value = false;
