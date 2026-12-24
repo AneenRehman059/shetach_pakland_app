@@ -111,6 +111,31 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
     ));
   }
 
+  /// "Tot Price" card: "View Statement" button wala hi status check.
+  void _openAccountStatement(ClientDetail client) {
+    if (!_canNavigateToStatement(client, Get.find<CompanyController>())) {
+      _showCloseStatusAlert(context, client);
+      return;
+    }
+    Get.to(() => AccountStatementScreen(
+      registrationNo: client.registrationNo ?? '',
+      brnCode: client.brnCode ?? '',
+      plotType: client.plotType ?? 'Normal',
+      idNo: client.cnic ?? '',
+    ));
+  }
+
+  /// "Tot Paid" card: "View Receipt" button wali hi screen.
+  void _openReceipts(ClientDetail client) {
+    Get.to(() => ReceiptTableView(
+      registrationNo: client.registrationNo ?? '',
+      brnCode: client.brnCode ?? '',
+      plotType: client.plotType ?? 'Normal',
+      memberName: client.memberName ?? '',
+      idNo: client.cnic,
+    ));
+  }
+
   static List<_VideoItem> _videos = [
     _VideoItem(
       videoUrl: 'https://www.youtube.com/watch?v=2Fa2HC8X3lc',
@@ -787,8 +812,8 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
       ),
       child: Column(children: [
         Row(children: [
-          Expanded(child: InfoCard(title: 'Tot Price', amount: 'Rs. ${_formatAmount(totalAmount)}/-', percent: 100, size: tvSize)),
-          Expanded(child: InfoCard(title: 'Tot Paid', amount: 'Rs.${_formatAmount(totalReceived)}/-', percent: _calculateTotalReceivedPercent(client, totalReceived), size: tvSize)),
+          Expanded(child: InfoCard(title: 'Tot Price', amount: 'Rs. ${_formatAmount(totalAmount)}/-', percent: 100, size: tvSize, onTap: () => _openAccountStatement(client))),
+          Expanded(child: InfoCard(title: 'Tot Paid', amount: 'Rs.${_formatAmount(totalReceived)}/-', percent: _calculateTotalReceivedPercent(client, totalReceived), size: tvSize, onTap: () => _openReceipts(client))),
         ]),
         const SizedBox(height: 12),
         Row(children: [
@@ -1296,12 +1321,14 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
                 amount: 'Rs. ${_formatAmount(totalAmount)}/-',
                 percent: totalPercent,
                 size: cardSize,
+                onTap: () => _openAccountStatement(client),
               ),
               InfoCard(
                 title: 'Tot Paid',
                 amount: 'Rs.${_formatAmount(totalReceived)}/-',
                 percent: totalReceivedPercent,
                 size: cardSize,
+                onTap: () => _openReceipts(client),
               ),
               InfoCard(
                 title: 'Tot Outstanding',
