@@ -1,0 +1,3 @@
+*.jks
+key.properties
+.env

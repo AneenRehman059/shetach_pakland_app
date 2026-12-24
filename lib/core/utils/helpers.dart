@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 Future<Map<String, dynamic>> securePost({
   required String url,
@@ -9,7 +10,7 @@ Future<Map<String, dynamic>> securePost({
   try {
     final HttpClient httpClient = HttpClient()
       ..badCertificateCallback =
-          (X509Certificate cert, String host, int port) => true;
+          (X509Certificate cert, String host, int port) => kDebugMode;
 
     final Uri uri = Uri.parse(url);
     final HttpClientRequest request = await httpClient.postUrl(uri);

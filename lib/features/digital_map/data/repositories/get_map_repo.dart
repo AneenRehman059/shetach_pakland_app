@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
@@ -21,7 +22,7 @@ class DigitalMapRepo {
     final ioClient = HttpClient()
       ..badCertificateCallback =
           (X509Certificate cert, String host, int port) =>
-              host == ApiConstants.baseUrl.replaceAll('https://', '').replaceAll('/', '');
+              kDebugMode && host == ApiConstants.baseUrl.replaceAll('https://', '').replaceAll('/', '');
 
     final client = IOClient(ioClient);
 
