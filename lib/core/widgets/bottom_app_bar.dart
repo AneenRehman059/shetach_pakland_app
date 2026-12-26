@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:pakland/core/theme/colors.dart';
-import 'package:pakland/core/utils/screen_helper.dart';
 import 'package:pakland/features/dashboard/presentation/screens/about_us_screen.dart';
 import 'package:pakland/features/profile/presentation/screens/profile_screen.dart';
 import 'package:pakland/features/dashboard/presentation/screens/sales_center_screen.dart';
@@ -42,7 +41,6 @@ class MainWrapper extends StatefulWidget {
 
 class _MainWrapperState extends State<MainWrapper> {
   late int _currentIndex;
-  final List<FocusNode> _focusNodes = List.generate(4, (index) => FocusNode());
 
   static final List<BottomNavItem> _navItems = [
     BottomNavItem(
@@ -81,14 +79,6 @@ class _MainWrapperState extends State<MainWrapper> {
         _handleKillStateNotification();
       });
     });
-  }
-
-  @override
-  void dispose() {
-    for (var node in _focusNodes) {
-      node.dispose();
-    }
-    super.dispose();
   }
 
   Future<void> _handleKillStateNotification() async {
@@ -133,21 +123,18 @@ class _MainWrapperState extends State<MainWrapper> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-
+    return WillPopScope(
+      onWillPop: () async {
         if (widget.child != null) {
           Get.back();
-          return;
+          return false;
         }
 
         if (_currentIndex != 0) {
           setState(() => _currentIndex = 0);
-        } else {
-          SystemNavigator.pop();
+          return false;
         }
+        return true;
       },
       child: Scaffold(
         body: _getCurrentScreen(),
@@ -178,48 +165,37 @@ class _MainWrapperState extends State<MainWrapper> {
 
   Widget _buildModernNavBar() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isTv = ScreenHelper.isTvDevice;
     final barColor = isDark ? AppColors.darkSurfaceColor : Colors.white;
     final count = _navItems.length;
 
     return SafeArea(
       top: false,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          isTv ? 40 : 16,
-          4,
-          isTv ? 40 : 16,
-          isTv ? 20 : 10,
-        ),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
         child: Container(
-          height: isTv ? 85 : 68,
+          height: 68,
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
             color: barColor,
-            borderRadius: BorderRadius.circular(isTv ? 40 : 28),
+            borderRadius: BorderRadius.circular(28),
             border: Border.all(
               color: isDark
-                  ? Colors.white.withOpacity(0.06)
+                  ? Colors.white.withOpacity(0.04)
                   : Colors.black.withOpacity(0.04),
             ),
             boxShadow: [
               BoxShadow(
-                color: AppColors.appColor.withOpacity(isDark ? 0.30 : 0.18),
-                blurRadius: 28,
+                color: AppColors.appColor.withOpacity(0.12),
+                blurRadius: 20,
                 offset: const Offset(0, 10),
-              ),
-              BoxShadow(
-                color: Colors.black.withOpacity(0.06),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
               ),
             ],
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final total = constraints.maxWidth;
-              final cap = isTv ? total * 0.35 : total * 0.42;
-              final selectedW = count == 1 ? total : (cap > (isTv ? 250 : 132) ? (isTv ? 250.0 : 132.0) : cap);
+              final cap = total * 0.42;
+              final selectedW = count == 1 ? total : (cap > 132 ? 132.0 : cap);
               final otherW = count == 1 ? 0.0 : (total - selectedW) / (count - 1);
 
               return Row(
@@ -243,91 +219,57 @@ class _MainWrapperState extends State<MainWrapper> {
   Widget _buildNavItem(int index, bool isDark, double width) {
     final item = _navItems[index];
     final selected = _currentIndex == index;
-    final isTv = ScreenHelper.isTvDevice;
     final inactiveColor = isDark ? AppColors.darkTextSecondaryColor : AppColors.appColor;
 
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: item.label,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic,
-        width: width,
-        height: double.infinity,
-        decoration: BoxDecoration(
-          gradient: selected
-              ? LinearGradient(
-                  colors: [AppColors.appColor, AppColors.lightAppColor],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : null,
-          borderRadius: BorderRadius.circular(isTv ? 30 : 22),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: AppColors.appColor.withOpacity(0.35),
-                    blurRadius: 12,
-                    offset: const Offset(0, 5),
-                  ),
-                ]
-              : const [],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            focusNode: _focusNodes[index],
-            autofocus: index == 0 && isTv,
-            focusColor: Colors.white.withOpacity(0.2),
-            borderRadius: BorderRadius.circular(isTv ? 30 : 22),
-            splashColor: AppColors.appColor.withOpacity(0.10),
-            highlightColor: Colors.transparent,
-            onTap: () async {
-              HapticFeedback.selectionClick();
-              final oldIndex = _currentIndex;
-              await _handleNavTap(index, oldIndex: oldIndex);
-            },
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedScale(
-                      scale: selected ? 1.1 : 1.0,
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeOutBack,
-                      child: ImageIcon(
-                        AssetImage(item.iconPath),
-                        size: isTv ? 32 : 24,
-                        color: selected ? Colors.white : inactiveColor,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+      width: width,
+      height: double.infinity,
+      decoration: BoxDecoration(
+        gradient: selected
+            ? LinearGradient(
+                colors: [AppColors.appColor, AppColors.lightAppColor],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () async {
+            HapticFeedback.selectionClick();
+            await _handleNavTap(index, oldIndex: _currentIndex);
+          },
+          child: Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ImageIcon(
+                  AssetImage(item.iconPath),
+                  size: 24,
+                  color: selected ? Colors.white : inactiveColor,
+                ),
+                if (selected)
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Text(
+                        item.label ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 280),
-                      curve: Curves.easeOutCubic,
-                      alignment: Alignment.centerLeft,
-                      child: selected
-                          ? Padding(
-                              padding: const EdgeInsets.only(left: 8),
-                              child: Text(
-                                item.label ?? '',
-                                maxLines: 1,
-                                softWrap: false,
-                                style: TextStyle(
-                                  fontSize: isTv ? 16 : 13,
-                                  letterSpacing: 0.2,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
-                ),
-              ),
+                  ),
+              ],
             ),
           ),
         ),
