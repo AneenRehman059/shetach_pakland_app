@@ -1,4 +1,3 @@
-
 plugins {
     // existing plugins
     // ...
@@ -20,6 +19,17 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
+
+// Purane plugins ko bhi compileSdk 36 par compile karo
+subprojects {
+    afterEvaluate {
+        if (name != "app") {
+            (extensions.findByName("android") as? com.android.build.gradle.BaseExtension)
+                ?.compileSdkVersion(36)
+        }
+    }
+}
+
 subprojects {
     project.evaluationDependsOn(":app")
 }
