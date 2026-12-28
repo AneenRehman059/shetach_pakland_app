@@ -1,10 +1,5 @@
 package com.shetech.pakland
 
-import android.app.UiModeManager
-import android.content.Context
-import android.content.pm.ActivityInfo
-import android.content.res.Configuration
-import android.os.Bundle
 import android.annotation.TargetApi
 import android.net.Uri
 import android.net.http.SslError
@@ -17,22 +12,9 @@ import android.webkit.SslErrorHandler
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-
 class MainActivity : FlutterFragmentActivity() {
 
     private val CHANNEL = "com.example.washmen/webview"
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        
-        // Detect if device is a TV and set orientation
-        val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
-        if (uiModeManager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) {
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        } else {
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        }
-    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -49,33 +31,52 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun configureWebViewSettings() {
+        // Placeholder — Flutter side handles the actual WebView setup.
         println("Native WebView configuration executed.")
     }
 
     // ✅ Custom WebViewClient with safer SSL handling for testing
     class CustomWebViewClient : WebViewClient() {
+
+        // Allow SSL errors only for specific test/staging domains
         private val allowedHosts = listOf(
-            "demo-ipg.ctdev.comtrust.ae",
-            "10.0.2.2",
-            "localhost"
+            "demo-ipg.ctdev.comtrust.ae", // your test gateway
+            "10.0.2.2",                   // local emulator
+            "localhost"                   // local testing
         )
 
         override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: SslError?) {
             val host = error?.url?.let { Uri.parse(it).host } ?: ""
+
             if (allowedHosts.any { host.contains(it, ignoreCase = true) }) {
-                handler?.proceed()
+                println("⚠️ SSL error ignored for allowed host: $host (testing only)")
+                handler?.proceed() // only allow for trusted test domains
             } else {
-                handler?.cancel()
+                println("❌ SSL error for production host: $host — canceled for safety")
+                handler?.cancel() // block untrusted SSLs
             }
         }
 
         @TargetApi(Build.VERSION_CODES.N)
         override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
             super.onReceivedError(view, request, error)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                println("WebView error: ${error?.description} (Code: ${error?.errorCode})")
+            }
+        }
+
+        override fun onReceivedError(view: WebView?, errorCode: Int, description: String?, failingUrl: String?) {
+            super.onReceivedError(view, errorCode, description, failingUrl)
+            println("WebView error: $description (Code: $errorCode) for URL: $failingUrl")
         }
 
         override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-            return false
+            return false // allow all URLs
+        }
+
+        @TargetApi(Build.VERSION_CODES.N)
+        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+            return false // allow all URLs
         }
     }
 }
