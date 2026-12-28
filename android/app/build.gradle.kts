@@ -11,7 +11,7 @@ plugins {
 android {
     namespace = "com.shetech.pakland"
     compileSdk = 36
-    ndkVersion = "28.0.13004108"
+    ndkVersion = "28.2.13676358"
 
     packagingOptions {
         jniLibs {
