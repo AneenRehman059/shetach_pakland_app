@@ -1,5 +1,4 @@
 import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -58,11 +57,6 @@ class _DigitalMapScreen extends State<DigitalMapScreen>
     super.dispose();
   }
 
-  @override
-  void didChangeMetrics() {
-    super.didChangeMetrics();
-  }
-
   Future<void> _onInterested(String raw) async {
     if (!mounted) return;
     try {
@@ -75,8 +69,6 @@ class _DigitalMapScreen extends State<DigitalMapScreen>
       final String plotNature = clean(data['plotNature']);
       final String plotTypeText = clean(data['plotType']);
       final String plotTypeCode = clean(data['plotTypeCode']);
-
-      debugPrint('[DigitalMap] Interested -> $data');
 
       await Navigator.of(context).push(
         MaterialPageRoute(
@@ -179,9 +171,6 @@ class _DigitalMapScreen extends State<DigitalMapScreen>
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(const Color(0xFF003331))
         ..setUserAgent(JavaScriptCode.desktopUserAgent)
-        ..setOnConsoleMessage((JavaScriptConsoleMessage m) {
-          debugPrint('[WebView] ${m.message}');
-        })
         ..addJavaScriptChannel(
           'InterestedChannel',
           onMessageReceived: (JavaScriptMessage message) {
@@ -244,156 +233,150 @@ class _DigitalMapScreen extends State<DigitalMapScreen>
     final int effectiveTurns =
     (isTablet || isPhysicalLandscape) ? 0 : _horizontalQuarterTurns;
 
-    return SafeArea(
-      child: Scaffold(
-        key: _scaffoldKey,
-        backgroundColor: const Color(0xFF003331),
-        appBar: AppHeaderBar(
-          title: const Text("Digital Map"),
-          centerTitle: true,
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.filter_list_rounded, color: Colors.white),
-              tooltip: 'Filter',
-              onPressed: openFilterSheet,
-            ),
-          ],
-        ),
-        body: SafeArea(
-          bottom: false,
-          child: Stack(
-            children: [
-              if (!_hasFilter)
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.map_outlined,
-                          color: Colors.white.withOpacity(0.35),
-                          size: 72,
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Select a Project to view the map',
-                          style: TextStyle(color: Colors.white70, fontSize: 16),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 24),
-                        ElevatedButton.icon(
-                          onPressed: openFilterSheet,
-                          icon: const Icon(Icons.filter_list_rounded),
-                          label: const Text('Show Map'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primaryColor,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 14,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                      ],
+    return Scaffold(
+      key: _scaffoldKey,
+      backgroundColor: const Color(0xFF003331),
+      appBar: AppHeaderBar(
+        title: const Text("Digital Map"),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.filter_list_rounded, color: Colors.white),
+            tooltip: 'Filter',
+            onPressed: openFilterSheet,
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          if (!_hasFilter)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.map_outlined,
+                      color: Colors.white.withOpacity(0.35),
+                      size: 72,
                     ),
-                  ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Select a Project to view the map',
+                      style: TextStyle(color: Colors.white70, fontSize: 16),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton.icon(
+                      onPressed: openFilterSheet,
+                      icon: const Icon(Icons.filter_list_rounded),
+                      label: const Text('Show Map'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 14,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              if (_controller != null)
-                Positioned.fill(
-                  child:
-                  effectiveTurns == 0
-                      ? WebViewWidget(
+              ),
+            ),
+          if (_controller != null)
+            Positioned.fill(
+              child: effectiveTurns == 0
+                  ? WebViewWidget(
+                controller: _controller!,
+                gestureRecognizers: {
+                  Factory<OneSequenceGestureRecognizer>(
+                        () => EagerGestureRecognizer(),
+                  ),
+                },
+              )
+                  : ClipRect(
+                child: RotatedBox(
+                  quarterTurns: effectiveTurns,
+                  child: WebViewWidget(
                     controller: _controller!,
                     gestureRecognizers: {
                       Factory<OneSequenceGestureRecognizer>(
                             () => EagerGestureRecognizer(),
                       ),
                     },
-                  )
-                      : ClipRect(
-                    child: RotatedBox(
-                      quarterTurns: effectiveTurns,
-                      child: WebViewWidget(
-                        controller: _controller!,
-                        gestureRecognizers: {
-                          Factory<OneSequenceGestureRecognizer>(
-                                () => EagerGestureRecognizer(),
-                          ),
-                        },
+                  ),
+                ),
+              ),
+            ),
+          if (_isLoading)
+            const Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            ),
+          if (_hasError)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      color: Colors.white70,
+                      size: 48,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Unable to load the map.',
+                      style: TextStyle(color: Colors.white, fontSize: 16),
+                    ),
+                    if (kDebugMode && _errorMessage.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _errorMessage,
+                        style: const TextStyle(
+                          color: Colors.redAccent,
+                          fontSize: 12,
+                        ),
+                        textAlign: TextAlign.center,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
                       ),
+                    ],
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: loadMapData,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
                     ),
-                  ),
+                  ],
                 ),
-              if (_isLoading)
-                const Center(
-                  child: CircularProgressIndicator(color: Colors.white),
+              ),
+            ),
+          if (_controller != null && !isPhysicalLandscape && !isTablet)
+            Positioned(
+              bottom: 20,
+              left: 20,
+              child: FloatingActionButton(
+                mini: true,
+                backgroundColor: AppColors.primaryColor,
+                onPressed: () {
+                  setState(() {
+                    _horizontalQuarterTurns =
+                    (_horizontalQuarterTurns == 1) ? 3 : 1;
+                  });
+                },
+                child: const Icon(
+                  Icons.screen_rotation,
+                  color: Colors.white,
                 ),
-              if (_hasError)
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          color: Colors.white70,
-                          size: 48,
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Unable to load the map.',
-                          style: TextStyle(color: Colors.white, fontSize: 16),
-                        ),
-                        if (kDebugMode && _errorMessage.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            _errorMessage,
-                            style: const TextStyle(
-                              color: Colors.redAccent,
-                              fontSize: 12,
-                            ),
-                            textAlign: TextAlign.center,
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                        const SizedBox(height: 16),
-                        ElevatedButton.icon(
-                          onPressed: loadMapData,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              if (_controller != null && !isTablet && !isPhysicalLandscape)
-                Positioned(
-                  bottom: 20,
-                  left: 20,
-                  child: FloatingActionButton(
-                    mini: true,
-                    backgroundColor: AppColors.primaryColor,
-                    onPressed: () {
-                      setState(() {
-                        _horizontalQuarterTurns =
-                        (_horizontalQuarterTurns == 1) ? 3 : 1;
-                      });
-                    },
-                    child: const Icon(
-                      Icons.screen_rotation,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+              ),
+            ),
+        ],
       ),
     );
   }

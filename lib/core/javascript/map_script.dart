@@ -426,6 +426,13 @@ class JavaScriptCode {
     var oy = img.offsetTop || 0;
 
     currentScale = availW / imgW;
+
+    // Tablet portrait: bigger map (up to 2x width fit), drag sideways to see the rest
+    var isTabletPortrait = window.innerWidth >= 600 && window.innerHeight > window.innerWidth;
+    if (isTabletPortrait && img.naturalHeight > 0) {
+      var heightScale = (window.innerHeight - headerH) / img.naturalHeight;
+      currentScale = Math.max(currentScale, Math.min(heightScale, currentScale * 2));
+    }
     if (currentScale < 0.1) currentScale = 0.1;
     if (currentScale > 5.0) currentScale = 5.0;
 

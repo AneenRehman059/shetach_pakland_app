@@ -57,6 +57,7 @@ class PaymentScreen extends StatefulWidget {
   final String clientId;
   final String blockNo;
   final String unitNo;
+  final double? initialAmount;
 
   const PaymentScreen({
     super.key,
@@ -72,6 +73,7 @@ class PaymentScreen extends StatefulWidget {
     required this.clientId,
     this.blockNo = '',
     this.unitNo = '',
+    this.initialAmount,
   });
 
   @override
@@ -84,6 +86,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
   bool _isTermsAccepted = false;
   final TextEditingController _amountController = TextEditingController();
   final PaymentController _paymentController = Get.put(PaymentController());
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialAmount;
+    if (initial != null) {
+      _amountController.text = initial.toStringAsFixed(2);
+    }
+  }
 
   @override
   void dispose() {

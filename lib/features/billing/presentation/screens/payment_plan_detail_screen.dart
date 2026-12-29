@@ -108,6 +108,32 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
       registrationNo: _cleanText(client.registrationNo),
       brnCode: _cleanText(client.brnCode),
       mode: mode,
+      onPay: (amount) => _payAmount(client, amount),
+    ));
+  }
+
+  /// Detail screen ka "Pay Now": same status check jo Pay Now button par hai.
+  void _payAmount(ClientDetail client, double amount) {
+    if (!_canNavigateToStatement(client, Get.find<CompanyController>())) {
+      _showCloseStatusAlert(context, client);
+      return;
+    }
+    final totalOutstanding = _calculateTotalOutstanding(client);
+    final totalOverDue = _calculateTotalOverDue(client);
+    Get.to(() => PaymentScreen(
+      registrationNo: client.registrationNo ?? '',
+      paymentCode: client.paymentCode ?? '',
+      brnCode: client.brnCode ?? '',
+      brnName: client.brnName ?? '',
+      memberName: client.memberName ?? '',
+      overDueAmount: totalOverDue,
+      totalOutstanding: totalOutstanding,
+      formattedTotalOutstanding: _formatAmount(totalOutstanding),
+      formattedTotalOverDue: _formatAmount(totalOverDue),
+      clientId: client.cnic,
+      blockNo: _cleanText(client.blockNo),
+      unitNo: _cleanText(client.unit),
+      initialAmount: amount,
     ));
   }
 
