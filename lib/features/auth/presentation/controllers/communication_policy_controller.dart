@@ -23,13 +23,13 @@ extension OtpMethodOptionX on OtpMethodOption {
 
 class CommunicationPolicyController extends GetxController {
   final CommunicationPolicyUseCase _communicationPolicyUseCase =
-      CommunicationPolicyUseCase(CommunicationPolicyRepository());
+  CommunicationPolicyUseCase(CommunicationPolicyRepository());
 
   var isLoading = false.obs;
 
   /// Which single OTP method should be shown/selected on the screen.
-  /// Defaults to `sms` until the API responds (or if it fails).
-  var otpMethod = OtpMethodOption.sms.obs;
+  /// `null` until the API returns a policy (and if it returns none or fails).
+  final otpMethod = Rxn<OtpMethodOption>();
 
   @override
   void onInit() {
@@ -40,6 +40,7 @@ class CommunicationPolicyController extends GetxController {
   Future<void> fetchCommunicationPolicy() async {
     try {
       isLoading.value = true;
+      otpMethod.value = null;
       final policy = await _communicationPolicyUseCase();
 
       final keyCode = policy.keyCode.trim().toLowerCase();
@@ -55,7 +56,7 @@ class CommunicationPolicyController extends GetxController {
         otpMethod.value = OtpMethodOption.sms;
       }
     } catch (e) {
-      // On failure, keep default (sms) so the user can still sign up.
+      // No policy: keep null so the OTP method section stays hidden.
       print("Failed to fetch communication policy: $e");
     } finally {
       isLoading.value = false;

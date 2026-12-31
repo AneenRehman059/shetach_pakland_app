@@ -108,7 +108,7 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
       registrationNo: _cleanText(client.registrationNo),
       brnCode: _cleanText(client.brnCode),
       mode: mode,
-      onPay: (amount) => _payAmount(client, amount),
+      // onPay: (amount) => _payAmount(client, amount),
     ));
   }
 

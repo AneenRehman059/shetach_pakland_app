@@ -50,7 +50,9 @@ class _SignUpNScreenState extends State<SignUpNScreen>
   //   via_WABA / whatsapp -> WHATSAPP
   //   itel / telenor      -> SMS
   //   email               -> EMAIL
-  String get _otpMethod => _communicationPolicyController.otpMethod.value.value;
+  // Section hidden ho to bhi API ko `sms` jata hai.
+  String get _otpMethod =>
+      _communicationPolicyController.otpMethod.value?.value ?? 'sms';
   String _passwordStrength = '';
   Color _passwordStrengthColor = Colors.grey;
   String _confirmPasswordStrength = '';
@@ -571,39 +573,37 @@ class _SignUpNScreenState extends State<SignUpNScreen>
                             ),
                             if (confirmPasswordController.text.isNotEmpty) _buildMatchRow(),
 
-                            const SizedBox(height: 26),
-                            const AuthSectionLabel('Select OTP method'),
-                            const SizedBox(height: 14),
                             Obx(() {
-                              if (_communicationPolicyController.isLoading.value) {
-                                return const Center(
-                                  child: SizedBox(
-                                    height: 24,
-                                    width: 24,
-                                    child: AppLoader(),
-                                  ),
-                                );
-                              }
                               final method = _communicationPolicyController.otpMethod.value;
-                              return Row(
+                              // Policy na mile to poora section hide.
+                              if (method == null) return const SizedBox.shrink();
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  // Already selected + locked: user change nahi kar sakta
-                                  IgnorePointer(
-                                    child: Checkbox(
-                                      value: true,
-                                      onChanged: (_) {},
-                                      activeColor: Colors.white,
-                                      checkColor: AppColors.appColor,
-                                      side: const BorderSide(color: Colors.white),
-                                    ),
-                                  ),
-                                  Text(
-                                    method.label,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                  const SizedBox(height: 26),
+                                  const AuthSectionLabel('Select OTP method'),
+                                  const SizedBox(height: 14),
+                                  Row(
+                                    children: [
+                                      // Already selected + locked: user change nahi kar sakta
+                                      IgnorePointer(
+                                        child: Checkbox(
+                                          value: true,
+                                          onChanged: (_) {},
+                                          activeColor: Colors.white,
+                                          checkColor: AppColors.appColor,
+                                          side: const BorderSide(color: Colors.white),
+                                        ),
+                                      ),
+                                      Text(
+                                        method.label,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               );

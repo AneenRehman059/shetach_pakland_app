@@ -1251,7 +1251,7 @@ class _BookingScreenState extends State<BookingScreen> {
     } else {
       await _waitFor(() => !policy.isLoading.value, timeoutMs: 10000);
     }
-    return policy.otpMethod.value.value;
+    return policy.otpMethod.value?.value ?? 'sms';
   }
 
   Future<void> _submitAsGuest() async {

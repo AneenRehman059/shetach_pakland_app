@@ -49,7 +49,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   //   via_WABA / whatsapp -> WHATSAPP
   //   itel / telenor      -> SMS
   //   email               -> EMAIL
-  String get _otpMethod => _communicationPolicyController.otpMethod.value.value;
+  // Section hidden ho to bhi API ko `sms` jata hai.
+  String get _otpMethod =>
+      _communicationPolicyController.otpMethod.value?.value ?? 'sms';
 
   Map<String, String> _fieldErrors = {
     'newPassword': '',
@@ -239,33 +241,26 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Widget _buildOtpSelector() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Padding(
-          padding: EdgeInsets.only(left: 2, bottom: 6),
-          child: Text(
-            'Select OTP method',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF1F2937),
-              letterSpacing: 0.2,
+    return Obx(() {
+      final method = _communicationPolicyController.otpMethod.value;
+      // Policy na mile to poora section hide.
+      if (method == null) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(left: 2, bottom: 6),
+            child: Text(
+              'Select OTP method',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF1F2937),
+                letterSpacing: 0.2,
+              ),
             ),
           ),
-        ),
-        Obx(() {
-          if (_communicationPolicyController.isLoading.value) {
-            return const Center(
-              child: SizedBox(
-                height: 24,
-                width: 24,
-                child: AppLoader(),
-              ),
-            );
-          }
-          final method = _communicationPolicyController.otpMethod.value;
-          return Row(
+          Row(
             children: [
               // Already selected + locked: user change nahi kar sakta
               IgnorePointer(
@@ -285,10 +280,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 ),
               ),
             ],
-          );
-        }),
-      ],
-    );
+          ),
+        ],
+      );
+    });
   }
 
   @override
