@@ -62,7 +62,7 @@ class ApiConstants {
   static const String getDeptsbyBrnCode = "$cmsBase/GetAllDepartmentsByCode";
   static const String updateTicketStatusUrl = "$cmsBase/ChangeTicketStatus";
   static const String deleteTicketUrl = "$cmsBase/DeleteTicket";
-
+  static const String getPendingChallans = "$baseUrl/api/MobileAPi/GetPenddingChallan";
 
   static const String addCommentUrl = "$cmsBase/AddComment";
   static const String getCommentsUrl = "$cmsBase/GetComments";

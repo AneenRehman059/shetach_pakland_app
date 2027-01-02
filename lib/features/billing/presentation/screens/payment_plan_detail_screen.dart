@@ -7,6 +7,7 @@ import 'package:pakland/core/constants/image_constant.dart';
 import 'package:pakland/core/constants/api_constant.dart';
 import 'package:pakland/features/billing/presentation/screens/online_payments_screen.dart';
 import 'package:pakland/features/billing/presentation/screens/pay_now_screen.dart';
+import 'package:pakland/features/billing/presentation/screens/payment_options_screen.dart';
 import 'package:pakland/features/billing/presentation/screens/user_files_screen.dart';
 import 'package:pakland/features/billing/presentation/screens/view_bill_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -90,7 +91,32 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
       );
     }
   }
+/// navigate to payment options..
+  void _openPaymentOptions(ClientDetail client) {
+    final companyController = Get.find<CompanyController>();
 
+    // Keep your existing registration status validation.
+    if (!_canNavigateToStatement(client, companyController)) {
+      _showCloseStatusAlert(context, client);
+      return;
+    }
+
+    final totalOutstanding = _calculateTotalOutstanding(client);
+    final totalOverDue = _calculateTotalOverDue(client);
+
+    Get.to(() => PaymentOptionsScreen(
+      registrationNo: client.registrationNo ?? '',
+      paymentCode: client.paymentCode ?? '',
+      brnCode: client.brnCode ?? '',
+      brnName: client.brnName ?? '',
+      memberName: client.memberName ?? '',
+      clientId: client.cnic,
+      blockNo: _cleanText(client.blockNo),
+      unitNo: _cleanText(client.unit),
+      totalOutstanding: totalOutstanding,
+      totalOverdue: totalOverDue,
+    ));
+  }
   /// Har client ke liye GetStamentByReg_no call (reg_no + brn_code).
   void _loadStatements() {
     final list = controller.clientDetailModel.value?.obj.clientDetailList;
@@ -871,26 +897,27 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
           assetIcon: ImageConstant.pay_now,
           isPrimary: true,
           onTap: () {
-            if (!_canNavigateToStatement(client, companyController)) {
-              _showCloseStatusAlert(context, client);
-              return;
-            }
-            final totalOutstanding = _calculateTotalOutstanding(client);
-            final totalOverDue = _calculateTotalOverDue(client);
-            Get.to(() => PaymentScreen(
-              registrationNo: client.registrationNo ?? '',
-              paymentCode: client.paymentCode ?? '',
-              brnCode: client.brnCode ?? '',
-              brnName: client.brnName ?? '',
-              memberName: client.memberName ?? '',
-              overDueAmount: totalOverDue,
-              totalOutstanding: totalOutstanding,
-              formattedTotalOutstanding: _formatAmount(totalOutstanding),
-              formattedTotalOverDue: _formatAmount(totalOverDue),
-              clientId: client.cnic,
-              blockNo: _cleanText(client.blockNo),
-              unitNo: _cleanText(client.unit),
-            ));
+            _openPaymentOptions(client);
+            // if (!_canNavigateToStatement(client, companyController)) {
+            //   _showCloseStatusAlert(context, client);
+            //   return;
+            // }
+            // final totalOutstanding = _calculateTotalOutstanding(client);
+            // final totalOverDue = _calculateTotalOverDue(client);
+            // Get.to(() => PaymentScreen(
+            //   registrationNo: client.registrationNo ?? '',
+            //   paymentCode: client.paymentCode ?? '',
+            //   brnCode: client.brnCode ?? '',
+            //   brnName: client.brnName ?? '',
+            //   memberName: client.memberName ?? '',
+            //   overDueAmount: totalOverDue,
+            //   totalOutstanding: totalOutstanding,
+            //   formattedTotalOutstanding: _formatAmount(totalOutstanding),
+            //   formattedTotalOverDue: _formatAmount(totalOverDue),
+            //   clientId: client.cnic,
+            //   blockNo: _cleanText(client.blockNo),
+            //   unitNo: _cleanText(client.unit),
+            // ));
           },
         ),
       ),
@@ -1523,27 +1550,28 @@ class _PayOnlineScreenState extends State<PayOnlineScreen> {
                       size: size,
                       isPrimary: true,
                       onPressed: () {
-                        if (!_canNavigateToStatement(client, companyController)) {
-                          _showCloseStatusAlert(context, client);
-                          return;
-                        }
-                        final totalOutstanding = _calculateTotalOutstanding(client);
-                        final totalOverDue = _calculateTotalOverDue(client);
-
-                        Get.to(() => PaymentScreen(
-                          registrationNo: client.registrationNo ?? '',
-                          paymentCode: client.paymentCode ?? '',
-                          brnCode: client.brnCode ?? '',
-                          brnName: client.brnName ?? '',
-                          memberName: client.memberName ?? '',
-                          overDueAmount: totalOverDue,
-                          totalOutstanding: totalOutstanding,
-                          formattedTotalOutstanding: _formatAmount(totalOutstanding),
-                          formattedTotalOverDue: _formatAmount(totalOverDue),
-                          clientId: client.cnic,
-                          blockNo: _cleanText(client.blockNo),
-                          unitNo: _cleanText(client.unit),
-                        ));
+                        _openPaymentOptions(client);
+                        // if (!_canNavigateToStatement(client, companyController)) {
+                        //   _showCloseStatusAlert(context, client);
+                        //   return;
+                        // }
+                        // final totalOutstanding = _calculateTotalOutstanding(client);
+                        // final totalOverDue = _calculateTotalOverDue(client);
+                        //
+                        // Get.to(() => PaymentScreen(
+                        //   registrationNo: client.registrationNo ?? '',
+                        //   paymentCode: client.paymentCode ?? '',
+                        //   brnCode: client.brnCode ?? '',
+                        //   brnName: client.brnName ?? '',
+                        //   memberName: client.memberName ?? '',
+                        //   overDueAmount: totalOverDue,
+                        //   totalOutstanding: totalOutstanding,
+                        //   formattedTotalOutstanding: _formatAmount(totalOutstanding),
+                        //   formattedTotalOverDue: _formatAmount(totalOverDue),
+                        //   clientId: client.cnic,
+                        //   blockNo: _cleanText(client.blockNo),
+                        //   unitNo: _cleanText(client.unit),
+                        // ));
                       },
                     ),
                   ),
