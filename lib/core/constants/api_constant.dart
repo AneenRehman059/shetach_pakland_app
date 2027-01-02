@@ -9,6 +9,8 @@ class ApiConstants {
   static const String signUpUrl = "$baseUrl/api/ReportExecl/SendOTP";
   static const String verifyOtpUrl = "$baseUrl/api/ReportExecl/VerifyOTP";
   static const String loginUrl = "$baseUrl/api/ReportExecl/login";
+  static const String savePartialChallansUrl =
+      "$baseUrl/api/MobileAPi/SavePartialChallans";
   static const String logoutUrl = "$baseUrl/api/MobileAPi/LogOut";
   static const String getProjectUrl = "$baseUrl/api/MobileAPi/GetProjects";
   static const String getBlockUrl = "$baseUrl/api/MobileApi/GetBlockByProject";

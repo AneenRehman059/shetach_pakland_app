@@ -1240,29 +1240,36 @@ class _BookingScreenState extends State<BookingScreen> {
     return email.isEmpty || _emailRegex.hasMatch(email);
   }
 
-  Future<String> _resolveOtpVia() async {
-    final bool existed = Get.isRegistered<CommunicationPolicyController>();
-    final policy =
-    existed
+  /// null = communication policy available nahi (obj null)
+  Future<String?> _resolveOtpVia() async {
+    final policy = Get.isRegistered<CommunicationPolicyController>()
         ? Get.find<CommunicationPolicyController>()
         : Get.put(CommunicationPolicyController());
-    if (existed) {
-      await policy.fetchCommunicationPolicy();
-    } else {
-      await _waitFor(() => !policy.isLoading.value, timeoutMs: 10000);
-    }
+    await policy.fetchCommunicationPolicy();
+    if (policy.isUnavailable.value) return null;
     return policy.otpMethod.value?.value ?? 'sms';
   }
 
   Future<void> _submitAsGuest() async {
     bookingController.isLoading.value = true;
-    String otpVia;
+    String? otpVia;
     try {
       otpVia = await _resolveOtpVia();
     } finally {
       bookingController.isLoading.value = false;
     }
     if (!mounted) return;
+
+    if (otpVia == null) {
+      showTopSnackBar(
+        context,
+        title: CommunicationPolicyController.unavailableTitle,
+        CommunicationPolicyController.unavailableMessage,
+        Colors.red.withOpacity(0.7),
+        icon: Icons.warning,
+      );
+      return;
+    }
 
     final payload = bookingController.buildPlotBookingPayload(
       brnCode: bookingController.selectedBranchCode.value,

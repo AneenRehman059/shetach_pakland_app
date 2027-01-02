@@ -1,4 +1,3 @@
-
 class PendingChallanResponse {
   final bool error;
   final String statusCode;
@@ -55,9 +54,7 @@ class PendingChallan {
       Map<String, dynamic> json,
       ) {
     return PendingChallan(
-      paymentNo: int.tryParse(
-        json['payment_no']?.toString() ?? '',
-      ) ?? 0,
+      paymentNo: PendingChallan._toInt(json['payment_no']),
 
       dueAmount: _toDouble(json['due_amount']),
 
@@ -82,6 +79,11 @@ class PendingChallan {
       )
           .toList(),
     );
+  }
+
+  static int _toInt(dynamic value) {
+    if (value is num) return value.toInt();
+    return num.tryParse(value?.toString() ?? '')?.toInt() ?? 0;
   }
 
   static double _toDouble(dynamic value) {
@@ -113,13 +115,9 @@ class PendingChallanDetail {
       Map<String, dynamic> json,
       ) {
     return PendingChallanDetail(
-      paymentNo: int.tryParse(
-        json['payment_no']?.toString() ?? '',
-      ) ?? 0,
+      paymentNo: PendingChallan._toInt(json['payment_no']),
 
-      installmentNo: int.tryParse(
-        json['installment_no']?.toString() ?? '',
-      ) ?? 0,
+      installmentNo: PendingChallan._toInt(json['installment_no']),
 
       registrationNo:
       json['registration_no']?.toString() ?? '',
@@ -136,4 +134,3 @@ class PendingChallanDetail {
     );
   }
 }
-

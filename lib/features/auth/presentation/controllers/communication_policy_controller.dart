@@ -25,7 +25,17 @@ class CommunicationPolicyController extends GetxController {
   final CommunicationPolicyUseCase _communicationPolicyUseCase =
   CommunicationPolicyUseCase(CommunicationPolicyRepository());
 
+  static const String unavailableTitle = 'Service Unavailable';
+  static const String unavailableMessage =
+      'OTP verification is currently unavailable. '
+      'Please try again later or contact our support team.';
+
   var isLoading = false.obs;
+
+  /// true only when the API returns `obj: null`.
+  var isUnavailable = false.obs;
+
+  Future<void>? _pendingFetch;
 
   /// Which single OTP method should be shown/selected on the screen.
   /// `null` until the API returns a policy (and if it returns none or fails).
@@ -37,11 +47,21 @@ class CommunicationPolicyController extends GetxController {
     fetchCommunicationPolicy();
   }
 
-  Future<void> fetchCommunicationPolicy() async {
+  /// Agar request pehle se chal rahi hai to usi ka wait hota hai.
+  Future<void> fetchCommunicationPolicy() =>
+      _pendingFetch ??= _fetch().whenComplete(() => _pendingFetch = null);
+
+  Future<void> _fetch() async {
     try {
       isLoading.value = true;
       otpMethod.value = null;
+      isUnavailable.value = false;
       final policy = await _communicationPolicyUseCase();
+
+      if (policy == null) {
+        isUnavailable.value = true;
+        return;
+      }
 
       final keyCode = policy.keyCode.trim().toLowerCase();
 

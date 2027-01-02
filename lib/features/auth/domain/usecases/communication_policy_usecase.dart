@@ -6,7 +6,7 @@ class CommunicationPolicyUseCase {
 
   CommunicationPolicyUseCase(this._repository);
 
-  Future<CommunicationPolicyModel> call() {
+  Future<CommunicationPolicyModel?> call() {
     return _repository.getCommunicationPolicy();
   }
 }

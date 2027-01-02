@@ -156,6 +156,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _handleUpdate() async {
     if (!_validateFields()) return;
 
+    await _communicationPolicyController.fetchCommunicationPolicy();
+    if (!mounted) return;
+    if (_communicationPolicyController.isUnavailable.value) {
+      showTopSnackBar(
+        context,
+        title: CommunicationPolicyController.unavailableTitle,
+        CommunicationPolicyController.unavailableMessage,
+        Colors.red.withOpacity(0.7),
+        icon: Icons.warning,
+      );
+      return;
+    }
+
     final newPassword = newPasswordController.text.trim();
     final userId = await _storage.read(key: "user_id") ?? "";
     final mobileNo = await _storage.read(key: "mobile_no1") ?? "";
@@ -213,6 +226,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   void initState() {
     super.initState();
+    // Controller pehle se bana ho to bhi taaza policy check ho
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _communicationPolicyController.fetchCommunicationPolicy();
+    });
     newPasswordController.addListener(() {
       _checkNewPasswordStrength(newPasswordController.text);
       if (confirmPasswordController.text.isNotEmpty) {
@@ -240,10 +257,37 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
+  Widget _buildUnavailableNotice() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.orange.withOpacity(0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.orange.withOpacity(0.5)),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.info_outline_rounded, color: Colors.orange),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              CommunicationPolicyController.unavailableMessage,
+              style: TextStyle(fontSize: 13, color: Color(0xFF1F2937)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildOtpSelector() {
     return Obx(() {
       final method = _communicationPolicyController.otpMethod.value;
-      // Policy na mile to poora section hide.
+      // obj null ho to professional message
+      if (_communicationPolicyController.isUnavailable.value) {
+        return _buildUnavailableNotice();
+      }
+      // Loading ya request fail ho to section hide.
       if (method == null) return const SizedBox.shrink();
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,

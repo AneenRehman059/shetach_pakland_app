@@ -93,7 +93,10 @@ class InstallmentDetailScreen extends StatelessWidget {
                 child: _buildTable(rows),
               ),
             ),
-            _buildTotalSection(totalAmount),
+            _buildTotalSection(
+              totalAmount,
+              rows.fold<double>(0, (sum, r) => sum + r.amtReceived),
+            ),
           ],
         );
       }),
@@ -107,7 +110,8 @@ class InstallmentDetailScreen extends StatelessWidget {
         0: FlexColumnWidth(1.2), // Inst #
         1: FlexColumnWidth(2.2), // Date
         2: FlexColumnWidth(2.6), // Payment Type
-        3: FlexColumnWidth(2.4), // Amount
+        3: FlexColumnWidth(2.4), // Received
+        4: FlexColumnWidth(2.4), // Amount
       },
       border: TableBorder.all(color: Colors.grey.shade300, width: 1),
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
@@ -118,6 +122,7 @@ class InstallmentDetailScreen extends StatelessWidget {
             _headerCell('Inst #'),
             _headerCell('Date'),
             _headerCell('Payment Type'),
+            _headerCell('Received'),
             _headerCell('Amount'),
           ],
         ),
@@ -135,6 +140,8 @@ class InstallmentDetailScreen extends StatelessWidget {
               _dataCell(s.installmentNo.toString(), color: color, alignment: Alignment.center),
               _dataCell(_fmtDate(s.dates), color: color, alignment: Alignment.center),
               _dataCell(s.paymentType, color: color, wrap: true),
+              _dataCell(_formatCurrency(s.amtReceived),
+                  color: color, alignment: Alignment.centerRight),
               _dataCell(_formatCurrency(_rowAmount(s)),
                   color: color, alignment: Alignment.centerRight, bold: true),
             ],
@@ -178,7 +185,7 @@ class InstallmentDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTotalSection(double totalAmount) {
+  Widget _buildTotalSection(double totalAmount, double totalReceived) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -193,16 +200,32 @@ class InstallmentDetailScreen extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'GRAND TOTAL',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 1.1, color: Colors.black87),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('TOTAL RECEIVED',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                Text(_formatCurrency(totalReceived),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 14)),
+              ],
             ),
-            Text(
-              _formatCurrency(totalAmount),
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: AppColors.appColor),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'GRAND TOTAL',
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 1.1, color: Colors.black87),
+                ),
+                Text(
+                  _formatCurrency(totalAmount),
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: AppColors.appColor),
+                ),
+              ],
             ),
           ],
         ),

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -23,7 +22,7 @@ class PaymentOptionsScreen extends StatelessWidget {
   final double totalOutstanding;
   final double totalOverdue;
 
-   PaymentOptionsScreen({
+  PaymentOptionsScreen({
     super.key,
     required this.registrationNo,
     required this.paymentCode,
@@ -87,7 +86,7 @@ class PaymentOptionsScreen extends StatelessWidget {
           () => ConsumerNumberScreen(
         registrationNo: registrationNo,
         brnCode: brnCode,
-        pendingChallanAmount: pendingChallanAmount,
+        totalOutstanding: netOutstanding,
       ),
     );
   }
@@ -836,4 +835,3 @@ class PaymentOptionsScreen extends StatelessWidget {
   }
 
 }
-

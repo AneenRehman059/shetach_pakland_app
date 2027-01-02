@@ -294,6 +294,10 @@ class _SignUpNScreenState extends State<SignUpNScreen>
   void initState() {
     super.initState();
     _initBackgroundVideo();
+    // Controller pehle se bana ho to bhi taaza policy check ho
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _communicationPolicyController.fetchCommunicationPolicy();
+    });
     passwordController.addListener(_onPasswordChanged);
     confirmPasswordController.addListener(_onConfirmPasswordChanged);
   }

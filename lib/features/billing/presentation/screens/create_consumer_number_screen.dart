@@ -1,5 +1,3 @@
-
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -11,18 +9,21 @@ import 'package:pakland/core/utils/safe_nav.dart';
 import 'package:pakland/core/widgets/app_header_bar.dart';
 
 import 'package:pakland/features/billing/data/models/get_statement_model.dart';
+import 'package:pakland/features/billing/data/models/save_challan_model.dart';
 import 'package:pakland/features/billing/presentation/controllers/pay_online_statement_controller.dart';
+import 'package:pakland/features/billing/presentation/controllers/save_challan_controller.dart';
 
 class ConsumerNumberScreen extends StatefulWidget {
   final String registrationNo;
   final String brnCode;
-  final double pendingChallanAmount;
+  /// Same value as "Outstanding Amount" on Payment Options.
+  final double totalOutstanding;
 
   const ConsumerNumberScreen({
     super.key,
     required this.registrationNo,
     required this.brnCode,
-    required this.pendingChallanAmount,
+    required this.totalOutstanding,
   });
 
   @override
@@ -31,78 +32,161 @@ class ConsumerNumberScreen extends StatefulWidget {
 }
 
 class _ConsumerNumberScreenState extends State<ConsumerNumberScreen> {
+  final _totalController = TextEditingController();
 
-  /// Stores the amount entered against each installment.
-  final Map<int, double> _selectedAmounts = {};
+  /// One "To Pay" controller per installment.
+  final Map<String, TextEditingController> _payControllers = {};
+  bool _autoAdjust = false;
+  final SaveChallanController _challanController =
+      Get.put(SaveChallanController());
 
-  String _formatCurrency(double amount) {
-    final amountStr = amount.toStringAsFixed(0);
-    final buffer = StringBuffer();
-
-    for (int i = 0; i < amountStr.length; i++) {
-      if (i > 0 && (amountStr.length - i) % 3 == 0) {
-        buffer.write(',');
-      }
-      buffer.write(amountStr[i]);
+  @override
+  void dispose() {
+    _totalController.dispose();
+    for (final c in _payControllers.values) {
+      c.dispose();
     }
-
-    return 'Rs. ${buffer.toString()}';
+    super.dispose();
   }
 
-  String _formatDate(DateTime date) {
-    return date.year <= 1
-        ? '-'
-        : DateFormat('dd/MM/yyyy').format(date);
+  String _rowKey(Statement s) =>
+      '${s.paymentType}_${s.installmentNo}_${s.dates.toIso8601String()}';
+
+  TextEditingController _payController(Statement s) =>
+      _payControllers.putIfAbsent(_rowKey(s), TextEditingController.new);
+
+  // Money is compared in paisa to avoid floating point errors.
+  int _paisa(double v) => (v * 100).round();
+
+  int _entered(TextEditingController c) => _paisa(double.tryParse(c.text) ?? 0);
+
+  String _plain(int paisa) =>
+      (paisa / 100).toStringAsFixed(paisa % 100 == 0 ? 0 : 2);
+
+  String _money(int paisa) =>
+      'Rs. ${NumberFormat('#,##0.##').format(paisa / 100)}';
+
+  String _formatDate(DateTime date) =>
+      date.year <= 1 ? '-' : DateFormat('dd/MM/yyyy').format(date);
+
+  /// Fills "To Pay" fields, oldest date first.
+  void _allocate(List<Statement> rows, int maxPaisa) {
+    var remaining = _entered(_totalController).clamp(0, maxPaisa).toInt();
+    for (final s in rows) {
+      final os = _paisa(s.osAmt);
+      final pay = remaining < os ? remaining : os;
+      _payController(s).text = pay > 0 ? _plain(pay) : '';
+      remaining -= pay;
+    }
   }
 
-  double get _selectedTotal {
-    return _selectedAmounts.values.fold<double>(
-      0,
-          (sum, amount) => sum + amount,
+  Future<void> _createConsumerNumber(List<Statement> rows) async {
+    FocusScope.of(context).unfocus();
+
+    // Only installments that have a "To Pay" amount are sent.
+    final lines = [
+      for (final s in rows)
+        if (_entered(_payController(s)) > 0)
+          ChallanLine(
+            paymentType: s.paymentType,
+            installmentNo: s.installmentNo,
+            installmentDate: s.dates.year <= 1
+                ? null
+                : DateFormat("yyyy-MM-dd'T'HH:mm:ss").format(s.dates),
+            originalDueAmt: s.dueAmt,
+            amountReceived: s.amtReceived,
+            amountOutstanding: s.osAmt,
+            challanAmount: _entered(_payController(s)) / 100,
+          ),
+    ];
+
+    final result = await _challanController.createChallan(
+      brnCode: widget.brnCode,
+      registrationNo: widget.registrationNo,
+      totalAmount: _entered(_totalController) / 100,
+      lines: lines,
     );
-  }
+    if (!mounted || result == null) return;
 
-  double _getNetOutstanding(double totalOutstanding) {
-    return (totalOutstanding - widget.pendingChallanAmount)
-        .clamp(0.0, double.infinity);
-  }
-
-  bool _hasInvalidAmounts(List<Statement> rows) {
-    for (int i = 0; i < rows.length; i++) {
-      final selectedAmount = _selectedAmounts[i] ?? 0;
-
-      if (selectedAmount < 0 || selectedAmount > rows[i].osAmt) {
-        return true;
-      }
+    if (result.success) {
+      // Clear the form so the same challan is not created twice.
+      setState(() {
+        _totalController.clear();
+        for (final c in _payControllers.values) {
+          c.clear();
+        }
+        _autoAdjust = false;
+      });
     }
-
-    return false;
+    _showResult(result);
   }
 
-  void _onAmountChanged(int index, String value) {
-    setState(() {
-      if (value.trim().isEmpty) {
-        _selectedAmounts.remove(index);
-      } else {
-        _selectedAmounts[index] =
-            double.tryParse(value) ?? 0;
-      }
-    });
-  }
+  Widget _resultRow(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label, style: _text(12, FontWeight.w500, _muted)),
+            Text(value, style: _text(13, FontWeight.w700)),
+          ],
+        ),
+      );
 
-  void _createConsumerNumber(double amount) {
+  void _showResult(SaveChallanResponse result) {
+    final number = result.consumerNumber;
+    var copied = false;
 
-    // Bank API integration will be added here later.
-    // Send registrationNo, brnCode and selected installment
-    // amounts to the bank API.
-
-    Get.snackbar(
-      'Consumer Number',
-      'Consumer number will be generated for ${_formatCurrency(amount)}',
-      backgroundColor: AppColors.appColor,
-      colorText: Colors.white,
-      snackPosition: SnackPosition.BOTTOM,
-      margin: const EdgeInsets.all(16),
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          icon: Icon(
+            result.success ? Icons.check_circle : Icons.error,
+            color: result.success ? _green : _red,
+            size: 48,
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(result.message, textAlign: TextAlign.center),
+              if (result.challanNo.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                _resultRow('Challan No', result.challanNo),
+                _resultRow('Batch No', result.batchNo),
+                if (result.taxAmount != null)
+                  _resultRow('Tax', _money(_paisa(result.taxAmount!))),
+                if (result.netAmount != null)
+                  _resultRow('Net Amount', _money(_paisa(result.netAmount!))),
+              ],
+              if (number.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text('Consumer Number',
+                    style: _text(12, FontWeight.w500, _muted)),
+                const SizedBox(height: 4),
+                SelectableText(number, style: _text(18, FontWeight.w800)),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: number));
+                    if (dialogContext.mounted) {
+                      setDialogState(() => copied = true);
+                    }
+                  },
+                  icon: Icon(copied ? Icons.check : Icons.copy, size: 18),
+                  label: Text(copied ? 'Copied' : 'Copy'),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -111,732 +195,388 @@ class _ConsumerNumberScreenState extends State<ConsumerNumberScreen> {
     final controller = Get.find<PayOnlineStatementController>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F8),
-
+      backgroundColor: _bg,
       appBar: AppHeaderBar(
         backgroundColor: AppColors.appColor,
         title: const Text(
           'Create Consumer Number',
           style: TextStyle(
-            color: Colors.white,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
+              color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
         ),
         centerTitle: true,
+        elevation: 0,
         leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back,
-            color: Colors.white,
-          ),
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => SafeNav.back(),
         ),
       ),
-
       body: Obx(() {
-
         if (controller.isLoading(widget.registrationNo)) {
-          return const Center(
-            child: AppLoader(size: 100),
-          );
+          return const Center(child: AppLoader(size: 100));
         }
 
-        final allRows =
-        controller.statementFor(widget.registrationNo);
+        final allRows = controller.statementFor(widget.registrationNo);
 
-        // Only installments having outstanding amounts.
-        final rows = allRows
-            .where((s) => s.osAmt > 0)
-            .toList();
+        // Oldest first; rows without a date go last.
+        final rows = allRows.where((s) => s.osAmt > 0).toList()
+          ..sort((a, b) {
+            if ((a.dates.year <= 1) != (b.dates.year <= 1)) {
+              return a.dates.year <= 1 ? 1 : -1;
+            }
+            final byDate = a.dates.compareTo(b.dates);
+            return byDate != 0
+                ? byDate
+                : a.installmentNo.compareTo(b.installmentNo);
+          });
 
         if (rows.isEmpty) {
           return const Center(
-            child: Text(
-              'No outstanding installments available.',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          );
+              child: Text('No outstanding installments available.',
+                  style: TextStyle(color: AppColors.textInk)));
         }
 
-        final totalOutstanding = allRows.fold<double>(
-          0,
-              (sum, row) => sum + row.osAmt,
-        );
+        final outstanding = _paisa(widget.totalOutstanding);
+        final maxPaisa = outstanding < 0 ? 0 : outstanding;
 
-        final netOutstanding =
-        _getNetOutstanding(totalOutstanding);
+        final total = _entered(_totalController);
+        var selected = 0;
+        var rowExceeds = false;
+        for (final s in rows) {
+          final pay = _entered(_payController(s));
+          selected += pay;
+          if (pay > _paisa(s.osAmt)) rowExceeds = true;
+        }
 
-        final invalidAmounts = _hasInvalidAmounts(rows);
-
-        final exceedsAvailable =
-            _selectedTotal > netOutstanding;
-
-        final canCreate =
-            _selectedTotal > 0 &&
-                !invalidAmounts &&
-                !exceedsAvailable;
+        String? error;
+        if (total > maxPaisa || selected > maxPaisa) {
+          error = 'Amount cannot exceed ${_money(maxPaisa)}.';
+        } else if (rowExceeds) {
+          error = 'To Pay cannot exceed the installment outstanding.';
+        } else if (total != selected) {
+          error = total > selected
+              ? '${_money(total - selected)} is still to be adjusted.'
+              : 'Selected amount is ${_money(selected - total)} more than Total Amount.';
+        }
+        final canCreate = error == null && total > 0;
 
         return Column(
           children: [
-
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  14, 16, 14, 16,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-
-                    // ACCOUNT SUMMARY
-                    _buildAccountSummary(
-                      totalOutstanding,
-                      netOutstanding,
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    // TABLE HEADING
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.receipt_long_rounded,
-                          color: AppColors.appColor,
-                          size: 22,
-                        ),
-                        const SizedBox(width: 9),
-                        const Expanded(
-                          child: Text(
-                            'Outstanding Installments',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF252A32),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 7),
-
-                    Text(
-                      'Enter the amount you want to pay against each installment.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-
-                    const SizedBox(height: 15),
-
-                    // INSTALLMENT TABLE
-                    _buildTable(rows),
-
-                    const SizedBox(height: 16),
-
-                    // AVAILABLE BALANCE INFORMATION
-                    _buildAvailableBalance(netOutstanding),
-
-                    const SizedBox(height: 15),
-
-                    // VALIDATION MESSAGE
-                    if (exceedsAvailable || invalidAmounts)
-                      _buildValidationMessage(
-                        exceedsAvailable
-                            ? 'Selected amount cannot exceed the net outstanding amount.'
-                            : 'An installment payment cannot exceed its outstanding amount.',
-                      ),
-                  ],
-                ),
+              child: ListView(
+                // Keep every field built so typing and focus are not lost.
+                cacheExtent: 100000,
+                padding: const EdgeInsets.only(bottom: 14),
+                children: [
+                  _buildTotalCard(rows, maxPaisa),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+                    child: Text('Outstanding Installments (${rows.length})',
+                        style: _text(15, FontWeight.w800)),
+                  ),
+                  ...rows.map(_buildInstallment),
+                ],
               ),
             ),
-
-            // BOTTOM PAYMENT SECTION
-            _buildBottomSection(
-              canCreate: canCreate,
-              selectedTotal: _selectedTotal,
-              onCreate: () {
-                _createConsumerNumber(_selectedTotal);
-              },
-            ),
+            _buildBottomSection(rows, selected, error, canCreate),
           ],
         );
       }),
     );
   }
 
-  // --------------------------------------------------
-  // ACCOUNT SUMMARY
-  // --------------------------------------------------
+  // Colors from the app theme; only the progress bar keeps its gold.
+  static const _bg = AppColors.pageBg;
+  static const _ink = AppColors.textInk;
+  static const _muted = AppColors.textMuted;
+  static const _line = AppColors.borderSoft;
+  static const _green = AppColors.creditGreen;
+  static const _red = AppColors.debitRed;
+  static const _gold = Color(0xFFF2C66D);
 
-  Widget _buildAccountSummary(
-      double totalOutstanding,
-      double netOutstanding,
-      ) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.appColor,
-            Color.lerp(
-              AppColors.appColor,
-              Colors.black,
-              0.25,
-            )!,
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.appColor.withOpacity(0.20),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
+  TextStyle _text(double size,
+      [FontWeight weight = FontWeight.w500, Color color = _ink]) =>
+      TextStyle(fontSize: size, fontWeight: weight, color: color);
+
+  BoxDecoration get _panel => BoxDecoration(
+    color: AppColors.whiteBg,
+    borderRadius: BorderRadius.circular(14),
+  );
+
+  Widget _buildTotalCard(List<Statement> rows, int maxPaisa) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: AppColors.appColor,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Maximum payable',
+                    style: _text(13, FontWeight.w500, Colors.white70)),
+                const SizedBox(height: 4),
+                Text(_money(maxPaisa),
+                    style: _text(32, FontWeight.w800, Colors.white)),
+                const SizedBox(height: 4),
+                Text('Reg. No ${widget.registrationNo}',
+                    style: _text(12, FontWeight.w500, Colors.white70)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: _panel,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Total Amount',
+                    style: _text(13, FontWeight.w600, _muted)),
+                const SizedBox(height: 10),
+                _amountField(
+                  _totalController,
+                  fontSize: 28,
+                  color: AppColors.appColor,
+                  onChanged: (_) => setState(() {
+                    if (_autoAdjust) _allocate(rows, maxPaisa);
+                  }),
+                ),
+                const SizedBox(height: 10),
+                SwitchListTile(
+                  value: _autoAdjust,
+                  contentPadding: EdgeInsets.zero,
+                  activeColor: Colors.white,
+                  activeTrackColor: AppColors.appColor,
+                  title: Text('Auto Adjustment',
+                      style: _text(13, FontWeight.w700)),
+                  subtitle: Text('Oldest due date is paid first',
+                      style: _text(11, FontWeight.w400, _muted)),
+                  onChanged: (value) => setState(() {
+                    _autoAdjust = value;
+                    if (_autoAdjust) _allocate(rows, maxPaisa);
+                  }),
+                ),
+              ],
+            ),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    );
+  }
 
+  Widget _buildInstallment(Statement s) {
+    final field = _payController(s);
+    final pay = _entered(field);
+    final os = _paisa(s.osAmt);
+    final invalid = pay > os;
+
+    return Container(
+      key: ValueKey(_rowKey(s)),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.all(14),
+      decoration: _panel,
+      child: Column(
+        children: [
           Row(
             children: [
-              const Icon(
-                Icons.account_balance_wallet_outlined,
-                color: Colors.white,
-                size: 23,
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.appColor,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.calendar_month_rounded,
+                    size: 22, color: Colors.white),
               ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text(
-                  'Outstanding Summary',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${s.paymentType} #${s.installmentNo}',
+                        style: _text(13, FontWeight.w700)),
+                    Text(_formatDate(s.dates),
+                        style: _text(11, FontWeight.w400, _muted)),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(_money(os), style: _text(14, FontWeight.w800)),
+                  Text('Received: ${_money(_paisa(s.amtReceived))}',
+                      style: _text(11, FontWeight.w600, _green)),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _badge(
+                    pay == 0
+                        ? 'Not selected'
+                        : invalid
+                        ? 'Exceeds balance'
+                        : pay == os
+                        ? 'Full payment'
+                        : 'Partial',
+                    pay == 0
+                        ? _muted
+                        : invalid
+                        ? _red
+                        : pay == os
+                        ? _green
+                        : AppColors.appColor,
                   ),
+                ),
+              ),
+              SizedBox(
+                width: 160,
+                child: _amountField(
+                  field,
+                  label: 'To Pay',
+                  // A manual edit switches auto adjustment off.
+                  onChanged: (_) => setState(() => _autoAdjust = false),
                 ),
               ),
             ],
           ),
-
-          const SizedBox(height: 7),
-
-          Text(
-            'Registration No: ${widget.registrationNo}',
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          _buildSummaryRow(
-            'Total Outstanding',
-            totalOutstanding,
-          ),
-
           const SizedBox(height: 12),
-
-          _buildSummaryRow(
-            'Pending Challans',
-            widget.pendingChallanAmount,
-            deduction: true,
-          ),
-
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 14),
-            child: Divider(
-              color: Colors.white30,
-              height: 1,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: os > 0 ? (pay / os).clamp(0.0, 1.0).toDouble() : 0,
+              minHeight: 4,
+              backgroundColor: _line,
+              color: invalid ? _red : _gold,
             ),
-          ),
-
-          _buildSummaryRow(
-            'Net Available Outstanding',
-            netOutstanding,
-            highlight: true,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSummaryRow(
-      String title,
-      double amount, {
-        bool deduction = false,
-        bool highlight = false,
+  Widget _badge(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(label, style: _text(10, FontWeight.w700, color)),
+    );
+  }
+
+  Widget _amountField(
+      TextEditingController controller, {
+        required ValueChanged<String> onChanged,
+        String? label,
+        double fontSize = 14,
+        Color color = _ink,
       }) {
-    return Row(
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: color, width: width),
+        );
+
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      textAlign: TextAlign.end,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+      ],
+      style: _text(fontSize, FontWeight.w700, color),
+      cursorColor: AppColors.appColor,
+      decoration: InputDecoration(
+        labelText: label,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        labelStyle: _text(13, FontWeight.w600, _muted),
+        hintText: '0',
+        hintStyle: _text(fontSize, FontWeight.w500, _muted),
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 12, right: 4),
+          child: Text('Rs.', style: _text(12, FontWeight.w500, _muted)),
+        ),
+        prefixIconConstraints: const BoxConstraints(),
+        isDense: true,
+        filled: true,
+        fillColor: _bg,
+        enabledBorder: border(_line),
+        focusedBorder: border(AppColors.appColor, 1.5),
+      ),
+    );
+  }
+
+  Widget _buildBottomSection(
+      List<Statement> rows, int selected, String? error, bool canCreate) {
+    Widget figure(String label, int paisa, CrossAxisAlignment align) => Column(
+      crossAxisAlignment: align,
       children: [
-        Expanded(
-          child: Text(
-            title,
-            style: TextStyle(
-              color: Colors.white.withOpacity(
-                highlight ? 1 : 0.75,
-              ),
-              fontSize: highlight ? 13 : 12,
-              fontWeight: highlight
-                  ? FontWeight.w800
-                  : FontWeight.w600,
-            ),
-          ),
-        ),
-
-        const SizedBox(width: 8),
-
-        Flexible(
-          child: Text(
-            '${deduction ? '- ' : ''}${_formatCurrency(amount)}',
-            textAlign: TextAlign.end,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: highlight ? 15 : 13,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
+        Text(label, style: _text(11, FontWeight.w500, _muted)),
+        Text(_money(paisa), style: _text(18, FontWeight.w800)),
       ],
     );
-  }
 
-  // --------------------------------------------------
-  // OUTSTANDING INSTALLMENT TABLE
-  // --------------------------------------------------
-
-
-  Widget _buildTable(List<Statement> rows) {
     return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(
-          color: Colors.grey.shade300,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.035),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(13),
-        child: Table(
-          defaultVerticalAlignment:
-          TableCellVerticalAlignment.middle,
-
-          // Automatically adapt columns to screen width.
-          columnWidths: const {
-            0: FlexColumnWidth(0.65),
-            1: FlexColumnWidth(1.15),
-            2: FlexColumnWidth(1.15),
-            3: FlexColumnWidth(1.25),
-            4: FlexColumnWidth(1.35),
-          },
-
-          border: TableBorder.all(
-            color: Colors.grey.shade300,
-            width: 0.7,
-          ),
-
-          children: [
-            TableRow(
-              decoration: BoxDecoration(
-                color: AppColors.appColor,
-              ),
-              children: [
-                _headerCell('Inst #'),
-                _headerCell('Date'),
-                _headerCell('Type'),
-                _headerCell('Outstanding'),
-                _headerCell('To Pay'),
-              ],
-            ),
-
-            ...rows.asMap().entries.map((entry) {
-              final index = entry.key;
-              final s = entry.value;
-
-              final selected =
-                  _selectedAmounts[index] ?? 0;
-
-              final invalid = selected > s.osAmt;
-
-              return TableRow(
-                decoration: BoxDecoration(
-                  color: index.isEven
-                      ? Colors.grey.shade50
-                      : Colors.white,
-                ),
-                children: [
-                  _dataCell(
-                    s.installmentNo.toString(),
-                    alignment: Alignment.center,
-                  ),
-
-                  _dataCell(
-                    _formatDate(s.dates),
-                    alignment: Alignment.center,
-                  ),
-
-                  _dataCell(
-                    s.paymentType,
-                    alignment: Alignment.center,
-                    wrap: true,
-                  ),
-
-                  _dataCell(
-                    _formatCurrency(s.osAmt),
-                    alignment: Alignment.center,
-                    bold: true,
-                  ),
-
-                  _buildAmountInput(
-                    index: index,
-                    maxAmount: s.osAmt,
-                    invalid: invalid,
-                  ),
-                ],
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-
-
-  Widget _headerCell(String text) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        vertical: 13,
-        horizontal: 6,
-      ),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w800,
-          fontSize: 11,
-        ),
-      ),
-    );
-  }
-
-  Widget _dataCell(
-      String text, {
-        Alignment alignment = Alignment.centerLeft,
-        bool bold = false,
-        bool wrap = false,
-      }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        vertical: 12,
-        horizontal: 6,
-      ),
-      child: wrap
-          ? Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 11,
-          color: Colors.black87,
-          fontWeight: bold
-              ? FontWeight.w700
-              : FontWeight.w500,
-        ),
-      )
-          : FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: alignment,
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 11,
-            color: Colors.black87,
-            fontWeight: bold
-                ? FontWeight.w700
-                : FontWeight.w500,
-          ),
-        ),
-      ),
-    );
-  }
-
-  // --------------------------------------------------
-  // TO PAY INPUT
-  // --------------------------------------------------
-
-  Widget _buildAmountInput({
-    required int index,
-    required double maxAmount,
-    required bool invalid,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 3,
-        vertical: 6,
-      ),
-      child: TextFormField(
-        key: ValueKey('installment_amount_$index'),
-        initialValue: _selectedAmounts[index]?.toStringAsFixed(0) ?? '',
-
-        keyboardType: TextInputType.number,
-
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-        ],
-
-        onChanged: (value) {
-          _onAmountChanged(index, value);
-        },
-
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: invalid
-              ? Colors.red.shade700
-              : AppColors.appColor,
-        ),
-
-        decoration: InputDecoration(
-          hintText: '0',
-          prefixText: 'Rs. ',
-          prefixStyle: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-            color: Colors.black54,
-          ),
-          hintStyle: TextStyle(
-            color: Colors.grey.shade400,
-            fontSize: 11,
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 3,
-            vertical: 10,
-          ),
-          filled: true,
-          fillColor: invalid
-              ? Colors.red.shade50
-              : const Color(0xFFF0F5F5),
-          isDense: true,
-          errorText: invalid ? 'Exceeds balance' : null,
-          errorStyle: const TextStyle(fontSize: 8),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(
-              color: Colors.grey.shade300,
-            ),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(
-              color: invalid
-                  ? Colors.red.shade300
-                  : Colors.grey.shade300,
-            ),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(
-              color: AppColors.appColor,
-              width: 1.5,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // --------------------------------------------------
-  // AVAILABLE BALANCE
-  // --------------------------------------------------
-
-  Widget _buildAvailableBalance(double netOutstanding) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.appColor.withOpacity(0.07),
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(
-          color: AppColors.appColor.withOpacity(0.15),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.info_outline_rounded,
-            color: AppColors.appColor,
-            size: 21,
-          ),
-
-          const SizedBox(width: 10),
-
-          const Expanded(
-            child: Text(
-              'Maximum amount available for payment',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF454B52),
-              ),
-            ),
-          ),
-
-          Text(
-            _formatCurrency(netOutstanding),
-            style: TextStyle(
-              color: AppColors.appColor,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildValidationMessage(String message) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.red.shade50,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: Colors.red.shade200,
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.error_outline,
-            color: Colors.red.shade700,
-            size: 19,
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                color: Colors.red.shade700,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --------------------------------------------------
-  // BOTTOM SELECTED AMOUNT AND BUTTON
-  // --------------------------------------------------
-
-  Widget _buildBottomSection({
-    required bool canCreate,
-    required double selectedTotal,
-    required VoidCallback onCreate,
-  }) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        16, 16, 16, 12,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(20),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.07),
-            blurRadius: 14,
-            offset: const Offset(0, -4),
-          ),
-        ],
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+      decoration: _panel.copyWith(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(
         top: false,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Total Selected Amount',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF252A32),
-                  ),
-                ),
-
-                Text(
-                  _formatCurrency(selectedTotal),
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.appColor,
-                  ),
-                ),
+                figure('Total Amount', _entered(_totalController),
+                    CrossAxisAlignment.start),
+                figure('Total Selected Amount', selected,
+                    CrossAxisAlignment.end),
               ],
             ),
-
-            const SizedBox(height: 15),
-
-            SizedBox(
-              width: double.infinity,
-              height: 53,
-              child: ElevatedButton(
-                onPressed: canCreate ? onCreate : null,
-
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.appColor,
-                  disabledBackgroundColor:
-                  Colors.grey.shade300,
-                  foregroundColor: Colors.white,
-                  elevation: 3,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.receipt_long_rounded,
-                      size: 21,
-                    ),
-                    SizedBox(width: 10),
-                    Text(
-                      'Create Consumer Number',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
+            if (error != null || canCreate) ...[
+              const SizedBox(height: 8),
+              Text(error ?? 'Amounts match',
+                  textAlign: TextAlign.center,
+                  style: _text(12, FontWeight.w600,
+                      error == null ? _green : _red)),
+            ],
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed:
+              canCreate && !_challanController.isLoading.value
+                  ? () => _createConsumerNumber(rows)
+                  : null,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(54),
+                backgroundColor: AppColors.appColor,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: _line,
+                disabledForegroundColor: _muted,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
               ),
+              child: Text(
+                  _challanController.isLoading.value
+                      ? 'Please wait...'
+                      : 'Create Consumer Number',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
             ),
           ],
         ),

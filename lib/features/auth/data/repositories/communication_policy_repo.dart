@@ -7,18 +7,21 @@ import 'package:pakland/features/auth/domain/repositories/communication_policy_r
 
 class CommunicationPolicyRepository implements ICommunicationPolicyRepository {
   @override
-  Future<CommunicationPolicyModel> getCommunicationPolicy() async {
+  Future<CommunicationPolicyModel?> getCommunicationPolicy() async {
     final uri = Uri.parse(ApiConstants.getCommunicationPolicyUrl);
 
     final response = await http.get(
       uri,
       headers: {"Content-Type": "application/json"},
-    );
+    ).timeout(const Duration(seconds: 10));
 
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
 
-      if (data["error"] == false && data["obj"] != null) {
+      // obj null: server par koi communication policy set nahi hai
+      if (data["obj"] == null) return null;
+
+      if (data["error"] == false) {
         return CommunicationPolicyModel.fromJson(data["obj"]);
       } else {
         throw Exception(data["Message"] ?? "Failed to load communication policy");
